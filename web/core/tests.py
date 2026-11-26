@@ -501,3 +501,74 @@ class RegistrationTests(TestCase):
         self.assertEqual(r.status_code, 302)
         self.assertEqual(int(self.client.session["_auth_user_id"]),
                          User.objects.get(username="newstudent").pk)
+
+
+class TagTests(TestCase):
+    """Problem tags: seeded list, package import, student filter."""
+
+    SEEDED = ["simulation", "if-else", "loops", "arrays", "2d-arrays",
+              "functions", "sorting", "searching", "structures", "ad-hoc"]
+
+    def setUp(self):
+        from core.models import Tag
+        self.Tag = Tag
+        self.loops = Tag.objects.get(slug="loops")
+        self.arrays = Tag.objects.get(slug="arrays")
+        self.p1 = Problem.objects.create(code="sumloop", title="Sum", is_public=True)
+        self.p2 = Problem.objects.create(code="grid", title="Grid", is_public=True)
+        self.secret = Problem.objects.create(code="hidden", title="Hidden")
+        self.p1.tags.add(self.loops)
+        self.p2.tags.add(self.arrays)
+        self.secret.tags.add(self.Tag.objects.get(slug="sorting"))
+
+    def test_starting_tags_exist_in_order(self):
+        self.assertEqual(list(self.Tag.objects.values_list("slug", flat=True)), self.SEEDED)
+        self.assertEqual(self.Tag.objects.get(slug="if-else").name, "if...else")
+
+    def test_list_filters_by_tag(self):
+        page = self.client.get("/?tag=loops").content.decode()
+        self.assertIn("sumloop", page)
+        self.assertNotIn("grid", page)
+
+    def test_filter_bar_offers_only_tags_on_visible_problems(self):
+        page = self.client.get("/").content.decode()
+        self.assertIn("?tag=loops", page)
+        self.assertNotIn("?tag=sorting", page)      # only on a draft problem
+        self.assertNotIn("?tag=searching", page)    # on no problem at all
+
+    def test_unknown_tag_is_404(self):
+        self.assertEqual(self.client.get("/?tag=nope").status_code, 404)
+
+    def test_import_reads_tags_from_problem_json(self):
+        import json, shutil, tempfile
+        from pathlib import Path
+        from core.packages import import_package
+        src = Path(tempfile.mkdtemp())
+        try:
+            (src / "tests").mkdir()
+            (src / "tests" / "01.in").write_text("1\n")
+            (src / "tests" / "01.ans").write_text("1\n")
+            (src / "problem.json").write_text(json.dumps({
+                "code": "tagged", "title": "Tagged",
+                "tags": ["Loops", "2d-arrays", "if...else", "recursion"]}))
+            problem, warnings, _ = import_package(src)
+            self.assertEqual(sorted(problem.tags.values_list("slug", flat=True)),
+                             ["2d-arrays", "if-else", "loops"])
+            self.assertTrue(any("recursion" in w for w in warnings), warnings)
+
+            # Re-importing without "tags" keeps what the admin chose.
+            spec = json.loads((src / "problem.json").read_text())
+            del spec["tags"]
+            (src / "problem.json").write_text(json.dumps(spec))
+            problem, _, _ = import_package(src)
+            self.assertEqual(problem.tags.count(), 3)
+        finally:
+            shutil.rmtree(src, ignore_errors=True)
+            shutil.rmtree(Problem.objects.get(code="tagged").package_dir, ignore_errors=True)
+
+    def test_admin_can_tag_a_problem(self):
+        User.objects.create_superuser("teacher", password="pw-12345678")
+        self.client.login(username="teacher", password="pw-12345678")
+        page = self.client.get(f"/admin/core/problem/{self.p1.pk}/change/").content.decode()
+        self.assertIn('name="tags"', page)
+        self.assertEqual(self.client.get("/admin/core/tag/").status_code, 200)

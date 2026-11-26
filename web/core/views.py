@@ -18,15 +18,22 @@ import json
 
 from .forms import LANGUAGE_TEMPLATES, RegisterForm, SubmitForm
 from .judging import enqueue, enqueue_run
-from .models import Problem, RunEvent, RunJob, Submission
+from .models import Problem, RunEvent, RunJob, Submission, Tag
 
 from judge import Problem as JudgeProblem, languages
 
 
 def problem_list(request):
-    problems = Problem.objects.all()
+    problems = Problem.objects.prefetch_related("tags")
     if not request.user.is_staff:
         problems = problems.filter(is_public=True)
+
+    # Only offer tags that at least one visible problem carries.
+    all_tags = Tag.objects.filter(problems__in=problems).distinct()
+    active_tag = None
+    if request.GET.get("tag"):
+        active_tag = get_object_or_404(Tag, slug=request.GET["tag"])
+        problems = problems.filter(tags=active_tag)
 
     best: dict[int, float] = {}
     if request.user.is_authenticated:
@@ -40,7 +47,9 @@ def problem_list(request):
     for problem in problems:
         problem.best = best.get(problem.pk)
 
-    return render(request, "core/problem_list.html", {"problems": problems})
+    return render(request, "core/problem_list.html", {
+        "problems": problems, "all_tags": all_tags, "active_tag": active_tag,
+    })
 
 
 def problem_detail(request, code):

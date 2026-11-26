@@ -14,7 +14,8 @@ from .forms import (ManualTestForm, ProblemAdminForm, ProblemPackageForm,
                     SubtaskForm)
 from .judging import enqueue
 from .models import (Contest, ContestProblem, Participation, Problem,
-                     Statement, Submission, SubmissionSubtask, SubmissionTest)
+                     Statement, Submission, SubmissionSubtask, SubmissionTest,
+                     Tag)
 from .packages import PackageError, import_package
 
 
@@ -25,17 +26,30 @@ class StatementInline(admin.StackedInline):
     classes = ["collapse"]
 
 
+@admin.register(Tag)
+class TagAdmin(admin.ModelAdmin):
+    list_display = ("name", "slug", "order", "problem_count")
+    list_editable = ("order",)
+    prepopulated_fields = {"slug": ("name",)}
+    search_fields = ("name", "slug")
+
+    @admin.display(description="Problems")
+    def problem_count(self, obj) -> int:
+        return obj.problems.count()
+
+
 @admin.register(Problem)
 class ProblemAdmin(admin.ModelAdmin):
     form = ProblemAdminForm
     inlines = [StatementInline]
-    list_display = ("code", "title", "is_public", "time_limit", "memory_limit_mb",
-                    "subtask_count", "test_count", "package_ok")
-    list_filter = ("is_public", "checker_type")
+    list_display = ("code", "title", "tag_list", "is_public", "time_limit",
+                    "memory_limit_mb", "subtask_count", "test_count", "package_ok")
+    list_filter = ("is_public", "tags", "checker_type")
+    filter_horizontal = ("tags",)
     search_fields = ("code", "title")
     readonly_fields = ("max_score", "subtask_count", "test_count")
     fieldsets = (
-        (None, {"fields": ("code", "title", "is_public")}),
+        (None, {"fields": ("code", "title", "is_public", "tags")}),
         ("Judging settings", {
             "fields": ("time_limit", "memory_limit_mb", "checker_type",
                        "max_score", "subtask_count", "test_count"),
@@ -49,6 +63,13 @@ class ProblemAdmin(admin.ModelAdmin):
     )
     change_list_template = "admin/core/problem_changelist.html"
     change_form_template = "admin/core/problem_change_form.html"
+
+    @admin.display(description="Tags")
+    def tag_list(self, obj) -> str:
+        return ", ".join(tag.name for tag in obj.tags.all())
+
+    def get_queryset(self, request):
+        return super().get_queryset(request).prefetch_related("tags")
 
     @admin.display(boolean=True, description="Test data")
     def package_ok(self, obj) -> bool:

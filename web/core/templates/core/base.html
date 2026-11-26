@@ -99,6 +99,12 @@ tr:last-child td{border-bottom:none}
 .v-WA,.v-TLE,.v-MLE,.v-RE,.v-CE,.v-OLE{color:var(--bad)}
 .v-IE{color:var(--bad);background:#fdeaec}
 .v-SK,.v-pending,.v-judging{color:var(--neutral)}
+.tag-filter{display:flex;flex-wrap:wrap;gap:.4rem;margin:0 0 1rem}
+.tag{display:inline-block;font-size:.78rem;line-height:1.5;padding:0 .55rem;margin:0 .25rem .2rem 0;
+     border:1px solid var(--rule);border-radius:999px;color:var(--muted);background:var(--card);white-space:nowrap}
+.tag:hover{text-decoration:none;border-color:var(--accent);color:var(--accent)}
+.tag-on{background:var(--accent);border-color:var(--accent);color:var(--card)}
+.tag-on:hover{color:var(--card)}
 
 /* Signature element: subtask blocks sized by their point value, so the shape
    of the bar is the shape of the marking scheme. */

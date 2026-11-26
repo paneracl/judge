@@ -234,6 +234,20 @@ statement.el.pdf         (optional — Greek, PDF)
 checker/checker.cpp      (optional — only for custom checkers)
 ```
 
+Tag each problem by topic so students can filter the archive. The starting
+tags are simulation, if...else, loops, arrays, 2D arrays, functions,
+sorting, searching, structures and ad-hoc; add more under **Admin → Tags**.
+Tick them on the problem's admin page, or list them in `problem.json`:
+
+```json
+"tags": ["loops", "2d-arrays"]
+```
+
+Names or slugs both work. An unknown tag is reported as a warning, not
+created, so a typo can't add a near-duplicate. A package without `"tags"`
+leaves the tags chosen in the admin alone. Tags show on the problem list,
+never on contest pages, so they can't give a contest problem away.
+
 The import **validates before writing anything** — it refuses a package
 whose subtasks reference a test file that doesn't exist, so a broken
 package is caught here rather than mid-contest as a mysterious error on a

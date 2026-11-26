@@ -174,6 +174,20 @@ Import from the admin (Problems → Upload package) or the command line:
 python3 manage.py importproblem /path/to/package.zip --public
 ```
 
+Tag each problem by topic so students can filter the archive. The starting
+tags are simulation, if...else, loops, arrays, 2D arrays, functions,
+sorting, searching, structures and ad-hoc; add more under **Admin → Tags**.
+Tick them on the problem's admin page, or list them in `problem.json`:
+
+```json
+"tags": ["loops", "2d-arrays"]
+```
+
+Names or slugs both work. An unknown tag is reported as a warning, not
+created, so a typo can't add a near-duplicate. A package without `"tags"`
+leaves the tags chosen in the admin alone. Tags show on the problem list,
+never on contest pages, so they can't give a contest problem away.
+
 Import validates first and refuses a package whose subtasks reference a test
 file that doesn't exist. That check exists because the alternative is finding
 out mid-contest, as a Judge Error on a student's submission.

@@ -1,6 +1,7 @@
 {
   "code": "sumsub",
   "title": "Sum of a sequence",
+  "tags": ["loops"],
   "time_limit": 1.0,
   "memory_limit_mb": 256,
   "checker": {"type": "token"},

@@ -25,6 +25,25 @@ from django.urls import reverse
 from django.utils import timezone
 
 
+class Tag(models.Model):
+    """A topic label for problems: loops, arrays, sorting, ...
+
+    Teachers pick from a fixed list so the archive stays filterable; the
+    initial list is created by migration 0006 and more can be added in the
+    admin.
+    """
+    name = models.CharField(max_length=40, unique=True)
+    slug = models.SlugField(max_length=40, unique=True,
+                            help_text="Used in links and in problem.json, e.g. 2d-arrays.")
+    order = models.IntegerField(default=0, help_text="Lower numbers are listed first.")
+
+    class Meta:
+        ordering = ["order", "name"]
+
+    def __str__(self) -> str:
+        return self.name
+
+
 class Problem(models.Model):
     code = models.SlugField(max_length=64, unique=True,
                             help_text="Directory name under PROBLEM_ROOT.")
@@ -39,6 +58,8 @@ class Problem(models.Model):
     subtask_count = models.IntegerField(default=1)
     test_count = models.IntegerField(default=0)
     checker_type = models.CharField(max_length=32, default="token")
+
+    tags = models.ManyToManyField(Tag, blank=True, related_name="problems")
 
     created_at = models.DateTimeField(auto_now_add=True)
     updated_at = models.DateTimeField(auto_now=True)

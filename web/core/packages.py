@@ -149,6 +149,7 @@ def import_package(archive: Path | str, *, code: str | None = None,
             },
         )
         warnings = []
+        warnings.extend(_apply_tags(problem, spec))
         if stats["orphan_tests"]:
             warnings.append(
                 f"{len(stats['orphan_tests'])} test file(s) exist but are not listed "
@@ -163,6 +164,34 @@ def import_package(archive: Path | str, *, code: str | None = None,
         return problem, warnings, notes
     finally:
         shutil.rmtree(staging, ignore_errors=True)
+
+
+def _apply_tags(problem, spec: dict) -> list[str]:
+    """Set the problem's tags from problem.json's optional "tags" list.
+
+    Entries match an existing tag by slug or name, case-insensitively
+    ("loops", "2d-arrays", "if...else"). Unknown entries are reported, not
+    created, so a typo cannot quietly add a near-duplicate tag. A package
+    without a "tags" key leaves the tags chosen in the admin alone.
+    """
+    from .models import Tag
+
+    if "tags" not in spec:
+        return []
+    wanted = spec["tags"]
+    if not isinstance(wanted, list) or not all(isinstance(t, str) for t in wanted):
+        return ['"tags" in problem.json must be a list of strings; tags left unchanged.']
+    tags, unknown = [], []
+    for entry in wanted:
+        key = entry.strip().lower()
+        match = next((t for t in Tag.objects.all()
+                      if key in (t.slug.lower(), t.name.lower())), None)
+        (tags.append(match) if match else unknown.append(entry))
+    problem.tags.set(tags)
+    if unknown:
+        return [f"unknown tag(s) ignored: {', '.join(unknown)}. "
+                "Add them under Admin → Tags first, or fix the spelling."]
+    return []
 
 
 def _safe_extract(zf: zipfile.ZipFile, destination: Path) -> None:
