@@ -4,6 +4,7 @@ from django import forms
 from django.conf import settings
 from django.contrib.auth.forms import UserCreationForm
 from django.contrib.auth.models import User
+from django.utils.translation import gettext_lazy as _
 
 from judge import languages
 
@@ -18,7 +19,7 @@ LANGUAGE_TEMPLATES = {key: lang.template for key, lang in languages.LANGUAGES.it
 
 
 class RegisterForm(UserCreationForm):
-    first_name = forms.CharField(max_length=60, required=False, label="Full name")
+    first_name = forms.CharField(max_length=60, required=False, label=_("Full name"))
 
     class Meta:
         model = User
@@ -26,14 +27,14 @@ class RegisterForm(UserCreationForm):
 
 
 class SubmitForm(forms.Form):
-    language = forms.ChoiceField(choices=LANGUAGE_CHOICES,
+    language = forms.ChoiceField(choices=LANGUAGE_CHOICES, label=_("Language"),
                                  initial=languages.DEFAULT_LANGUAGE)
     source = forms.CharField(widget=forms.Textarea(attrs={
         "rows": 22, "spellcheck": "false", "autocomplete": "off",
         "id": "id_source", "class": "code-source",
-        "placeholder": "Write your solution here.",
-    }), required=False)
-    upload = forms.FileField(required=False, label="…or upload a file")
+        "placeholder": _("Write your solution here."),
+    }), required=False, label=_("Source code"))
+    upload = forms.FileField(required=False, label=_("…or upload a file"))
 
     def clean(self):
         data = super().clean()
@@ -44,8 +45,8 @@ class SubmitForm(forms.Form):
             raw = upload.read()
             if len(raw) > settings.MAX_SOURCE_BYTES:
                 raise forms.ValidationError(
-                    f"File is too large (limit "
-                    f"{settings.MAX_SOURCE_BYTES // 1024} KB).")
+                    _("File is too large (limit %(kb)d KB).")
+                    % {"kb": settings.MAX_SOURCE_BYTES // 1024})
             try:
                 source = raw.decode("utf-8")
             except UnicodeDecodeError:
@@ -53,18 +54,19 @@ class SubmitForm(forms.Form):
                     source = raw.decode("utf-8-sig")
                 except UnicodeDecodeError:
                     raise forms.ValidationError(
-                        "Could not read the file as UTF-8 text. If you saved it "
-                        "from a Windows editor, choose UTF-8 encoding.") from None
+                        _("Could not read the file as UTF-8 text. If you saved it "
+                          "from a Windows editor, choose UTF-8 encoding.")) from None
             guessed = languages.guess_from_filename(upload.name)
             if guessed and not self.data.get("language_explicit"):
                 data["language"] = guessed
             data["source_name"] = upload.name
 
         if not source:
-            raise forms.ValidationError("Paste some code or upload a file.")
+            raise forms.ValidationError(_("Paste some code or upload a file."))
         if len(source.encode("utf-8")) > settings.MAX_SOURCE_BYTES:
             raise forms.ValidationError(
-                f"Source is too large (limit {settings.MAX_SOURCE_BYTES // 1024} KB).")
+                _("Source is too large (limit %(kb)d KB).")
+                % {"kb": settings.MAX_SOURCE_BYTES // 1024})
 
         # Normalise CRLF: students on Windows would otherwise ship \r into the
         # compiler, which is harmless for C++ but breaks Python indentation

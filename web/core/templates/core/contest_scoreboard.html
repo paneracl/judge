@@ -1,19 +1,20 @@
 {% extends "core/base.html" %}
-{% block title %}Scoreboard — {{ contest.name }}{% endblock %}
+{% load i18n %}
+{% block title %}{% translate "Scoreboard" %} — {{ contest.name }}{% endblock %}
 {% block content %}
 
 <p class="sub" style="margin-bottom:.2rem"><a href="{{ contest.get_absolute_url }}">{{ contest.name }}</a></p>
-<h1>Scoreboard</h1>
+<h1>{% translate "Scoreboard" %}</h1>
 <p class="sub">
-  {% if is_icpc %}Ranked by problems solved, then penalty time.
-  {% else %}Ranked by total score; ties broken by who got there first.{% endif %}
+  {% if is_icpc %}{% translate "Ranked by problems solved, then penalty time." %}
+  {% else %}{% translate "Ranked by total score; ties broken by who got there first." %}{% endif %}
 </p>
 
 {% if frozen %}
 <div class="msg warning">
-  The scoreboard froze at {{ freeze_at|date:"H:i" }} and will stay this way until
+  {% blocktranslate trimmed with when=freeze_at|date:"H:i" %}The scoreboard froze at {{ when }} and will stay this way until
   the contest ends. Submissions after the freeze show as pending — you can see
-  that someone submitted, not whether it worked.
+  that someone submitted, not whether it worked.{% endblocktranslate %}
 </div>
 {% endif %}
 
@@ -35,9 +36,9 @@
   <thead>
     <tr>
       <th style="text-align:right">#</th>
-      <th>Competitor</th>
-      <th class="num">{% if is_icpc %}Solved{% else %}Total{% endif %}</th>
-      {% if is_icpc %}<th class="num">Penalty</th>{% endif %}
+      <th>{% translate "Competitor" %}</th>
+      <th class="num">{% if is_icpc %}{% translate "Solved" %}{% else %}{% translate "Total" %}{% endif %}</th>
+      {% if is_icpc %}<th class="num">{% translate "Penalty" %}</th>{% endif %}
       {% for cp in contest_problems %}
         <th class="plabel"><a href="{% url 'contest_problem' contest.slug cp.label %}">{{ cp.label }}</a></th>
       {% endfor %}
@@ -67,19 +68,19 @@
       {% endfor %}
     </tr>
   {% empty %}
-    <tr><td colspan="12" class="empty">Nobody has registered yet.</td></tr>
+    <tr><td colspan="12" class="empty">{% translate "Nobody has registered yet." %}</td></tr>
   {% endfor %}
   </tbody>
 </table>
 
 <p class="hint" style="margin-top:1rem">
 {% if is_icpc %}
-  <span class="mono">+3</span> means solved on the fourth attempt; the small
+  {% blocktranslate trimmed %}<span class="mono">+3</span> means solved on the fourth attempt; the small
   number is the minute it was accepted. <span class="mono">−2</span> means two
   rejected attempts and not yet solved. Compilation errors are not counted as
-  attempts.
+  attempts.{% endblocktranslate %}
 {% else %}
-  Each cell shows the best score achieved on that problem.
+  {% translate "Each cell shows the best score achieved on that problem." %}
 {% endif %}
 </p>
 

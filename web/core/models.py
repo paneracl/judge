@@ -23,6 +23,7 @@ from django.contrib.auth.models import User
 from django.db import models
 from django.urls import reverse
 from django.utils import timezone
+from django.utils.translation import gettext, gettext_lazy as _
 
 
 class Tag(models.Model):
@@ -33,6 +34,8 @@ class Tag(models.Model):
     admin.
     """
     name = models.CharField(max_length=40, unique=True)
+    name_el = models.CharField("Greek name", max_length=40, blank=True,
+                               help_text="Shown when the site is in Greek. Leave blank to use the name.")
     slug = models.SlugField(max_length=40, unique=True,
                             help_text="Used in links and in problem.json, e.g. 2d-arrays.")
     order = models.IntegerField(default=0, help_text="Lower numbers are listed first.")
@@ -41,6 +44,14 @@ class Tag(models.Model):
         ordering = ["order", "name"]
 
     def __str__(self) -> str:
+        return self.name
+
+    @property
+    def label(self) -> str:
+        """The name in the visitor's interface language."""
+        from django.utils.translation import get_language
+        if self.name_el and (get_language() or "").startswith("el"):
+            return self.name_el
         return self.name
 
 
@@ -91,14 +102,14 @@ class Problem(models.Model):
 
 class Contest(models.Model):
     class Scoring(models.TextChoices):
-        IOI = "ioi", "IOI — subtask points, ranked by total score"
-        ICPC = "icpc", "ICPC — solved count, ranked by penalty time"
+        IOI = "ioi", _("IOI — subtask points, ranked by total score")
+        ICPC = "icpc", _("ICPC — solved count, ranked by penalty time")
 
     class Feedback(models.TextChoices):
-        FULL = "full", "Full — every test shown"
-        SUBTASK = "subtask", "Subtask scores only"
-        FIRST_FAIL = "first", "Verdict and first failing test"
-        MINIMAL = "minimal", "Verdict only"
+        FULL = "full", _("Full — every test shown")
+        SUBTASK = "subtask", _("Subtask scores only")
+        FIRST_FAIL = "first", _("Verdict and first failing test")
+        MINIMAL = "minimal", _("Verdict only")
 
     name = models.CharField(max_length=200)
     slug = models.SlugField(max_length=64, unique=True)
@@ -170,10 +181,10 @@ class Contest(models.Model):
     @property
     def status_label(self) -> str:
         if not self.has_started:
-            return "Not started"
+            return gettext("Not started")
         if self.is_running:
-            return "Frozen" if self.is_frozen else "Running"
-        return "Finished"
+            return gettext("Frozen") if self.is_frozen else gettext("Running")
+        return gettext("Finished")
 
     # --- access --------------------------------------------------------
 
@@ -323,9 +334,9 @@ class Statement(models.Model):
 
 class Submission(models.Model):
     class Status(models.TextChoices):
-        PENDING = "pending", "Queued"
-        JUDGING = "judging", "Judging"
-        DONE = "done", "Judged"
+        PENDING = "pending", _("Queued")
+        JUDGING = "judging", _("Judging")
+        DONE = "done", _("Judged")
 
     user = models.ForeignKey(User, on_delete=models.CASCADE, related_name="submissions")
     problem = models.ForeignKey(Problem, on_delete=models.CASCADE, related_name="submissions")
@@ -420,16 +431,16 @@ class SubmissionTest(models.Model):
 
 
 VERDICT_LABELS = {
-    "AC": "Accepted",
-    "PA": "Partial",
-    "WA": "Wrong Answer",
-    "TLE": "Time Limit Exceeded",
-    "MLE": "Memory Limit Exceeded",
-    "RE": "Runtime Error",
-    "CE": "Compilation Error",
-    "OLE": "Output Limit Exceeded",
-    "IE": "Judge Error",
-    "SK": "Skipped",
+    "AC": _("Accepted"),
+    "PA": _("Partial"),
+    "WA": _("Wrong Answer"),
+    "TLE": _("Time Limit Exceeded"),
+    "MLE": _("Memory Limit Exceeded"),
+    "RE": _("Runtime Error"),
+    "CE": _("Compilation Error"),
+    "OLE": _("Output Limit Exceeded"),
+    "IE": _("Judge Error"),
+    "SK": _("Skipped"),
 }
 
 
@@ -457,9 +468,9 @@ class RunJob(models.Model):
     short-lived; the browser polls for the result and old rows are pruned.
     """
     class Status(models.TextChoices):
-        PENDING = "pending", "Queued"
-        RUNNING = "running", "Running"
-        DONE = "done", "Done"
+        PENDING = "pending", _("Queued")
+        RUNNING = "running", _("Running")
+        DONE = "done", _("Done")
 
     user = models.ForeignKey(User, on_delete=models.CASCADE, related_name="run_jobs")
     problem = models.ForeignKey(Problem, on_delete=models.CASCADE, related_name="run_jobs")

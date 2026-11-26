@@ -1,14 +1,15 @@
 {% extends "core/base.html" %}
+{% load i18n %}
 {% block title %}{{ cp.label }}. {{ problem.title }}{% endblock %}
 {% block head_extra %}{% include "core/_katex.html" %}{% include "core/_editor.html" %}{% endblock %}
 {% block content %}
 <p class="sub" style="margin-bottom:.2rem"><a href="{{ contest.get_absolute_url }}">{{ contest.name }}</a>
-  · <a href="{% url 'contest_scoreboard' contest.slug %}">scoreboard</a></p>
+  · <a href="{% url 'contest_scoreboard' contest.slug %}">{% translate "scoreboard" %}</a></p>
 <h1>{{ cp.label }}. {{ problem.title }}</h1>
 <p class="sub">{{ problem.time_limit|floatformat:"-2" }} s ·
   {{ problem.memory_limit_mb }} MB ·
-  {{ problem.max_score|floatformat:"-2" }} points
-  {% if contest.is_running %}· <span class="mono" id="clock" data-remaining="{{ contest.seconds_remaining }}"></span> left{% endif %}</p>
+  {% blocktranslate with pts=problem.max_score|floatformat:"-2" %}{{ pts }} points{% endblocktranslate %}
+  {% if contest.is_running %}· <span class="mono" id="clock" data-remaining="{{ contest.seconds_remaining }}"></span> {% translate "left" %}{% endif %}</p>
 
 <div class="card">
   {% url 'contest_statement_pdf' contest.slug cp.label statement.language as pdf_url %}
@@ -16,52 +17,52 @@
 </div>
 
 {% if can_submit %}
-<h2>Submit</h2>
+<h2>{% translate "Submit" %}</h2>
 {% if not contest.is_running %}
-  <div class="msg">The contest is over. Submissions still run, but they do not
-    change the scoreboard.</div>
+  <div class="msg">{% blocktranslate trimmed %}The contest is over. Submissions still run, but they do not
+    change the scoreboard.{% endblocktranslate %}</div>
 {% endif %}
 <form method="post" action="{% url 'contest_submit' contest.slug cp.label %}" enctype="multipart/form-data" class="card">
   {% csrf_token %}
   {% if form.non_field_errors %}<ul class="errorlist">
     {% for e in form.non_field_errors %}<li>{{ e }}</li>{% endfor %}</ul>{% endif %}
-  <label for="{{ form.language.id_for_label }}">Language</label>{{ form.language }}
-  <label for="{{ form.source.id_for_label }}">Source code</label>{{ form.source }}
-  <label for="{{ form.upload.id_for_label }}">…or upload a file</label>{{ form.upload }}
+  <label for="{{ form.language.id_for_label }}">{{ form.language.label }}</label>{{ form.language }}
+  <label for="{{ form.source.id_for_label }}">{{ form.source.label }}</label>{{ form.source }}
+  <label for="{{ form.upload.id_for_label }}">{{ form.upload.label }}</label>{{ form.upload }}
 
   <div class="run-panel" data-run-url="{% url 'contest_run_code' contest.slug cp.label %}">
     <div class="run-head">
-      <button type="button" class="run-btn" id="run-btn">Run code</button>
-      <span class="run-note">Compiles and runs on your own input below — not graded.</span>
+      <button type="button" class="run-btn" id="run-btn">{% translate "Run code" %}</button>
+      <span class="run-note">{% translate "Compiles and runs on your own input below — not graded." %}</span>
     </div>
-    <label for="run-stdin">Custom input (stdin)</label>
+    <label for="run-stdin">{% translate "Custom input (stdin)" %}</label>
     <textarea id="run-stdin" class="run-stdin" rows="4" spellcheck="false"
-              placeholder="Type the input your program should read.">{{ sample_input }}</textarea>
-    {% if sample_input %}<p class="hint run-sample-hint">Prefilled with the sample input — edit or clear it to run on your own.</p>{% endif %}
+              placeholder="{% translate 'Type the input your program should read.' %}">{{ sample_input }}</textarea>
+    {% if sample_input %}<p class="hint run-sample-hint">{% translate "Prefilled with the sample input — edit or clear it to run on your own." %}</p>{% endif %}
     <div class="run-output" id="run-output" hidden></div>
   </div>
 
-  <p style="margin-top:1rem"><button type="submit">Submit solution</button></p>
+  <p style="margin-top:1rem"><button type="submit">{% translate "Submit solution" %}</button></p>
 </form>
 {% elif user.is_authenticated %}
 <div class="card">
-  {% if not contest.is_registered %}<p>Register on the
-    <a href="{{ contest.get_absolute_url }}">contest page</a> to submit.</p>
-  {% else %}<p>This contest is closed to submissions.</p>{% endif %}
+  {% if not contest.is_registered %}<p>{% blocktranslate trimmed with url=contest.get_absolute_url %}Register on the
+    <a href="{{ url }}">contest page</a> to submit.{% endblocktranslate %}</p>
+  {% else %}<p>{% translate "This contest is closed to submissions." %}</p>{% endif %}
 </div>
 {% else %}
-<div class="card"><a href="{% url 'login' %}">Sign in</a> to submit.</div>
+{% url 'login' as login_url %}<div class="card">{% blocktranslate %}<a href="{{ login_url }}">Sign in</a> to submit.{% endblocktranslate %}</div>
 {% endif %}
 
 {% if recent %}
-<h2>Your submissions for this problem</h2>
+<h2>{% translate "Your submissions for this problem" %}</h2>
 <table>
-  <thead><tr><th>When</th><th>Verdict</th><th class="num">Score</th></tr></thead>
+  <thead><tr><th>{% translate "When" %}</th><th>{% translate "Verdict" %}</th><th class="num">{% translate "Score" %}</th></tr></thead>
   <tbody>
   {% for s in recent %}
     <tr>
       <td><a href="{{ s.get_absolute_url }}">{{ s.created_at|date:"H:i:s" }}</a>
-        {% if not s.counts_for_ranking %}<span class="v v-SK">UNRANKED</span>{% endif %}</td>
+        {% if not s.counts_for_ranking %}<span class="v v-SK">{% translate "UNRANKED" %}</span>{% endif %}</td>
       <td>{% if s.status == 'done' %}<span class="v v-{{ s.verdict }}">{{ s.verdict }}</span>
           {% else %}<span class="v v-{{ s.status }}">{{ s.get_status_display|upper }}</span>{% endif %}</td>
       <td class="num">{{ s.score|floatformat:"-2" }}</td>

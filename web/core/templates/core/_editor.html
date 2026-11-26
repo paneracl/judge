@@ -1,4 +1,4 @@
-{% load static %}
+{% load static i18n %}
 {% comment %}
 CodeMirror editor, vendored (no CDN, no build step at runtime). It enhances
 the existing <textarea id="id_source">; if the script fails to load, the
@@ -79,18 +79,18 @@ document.addEventListener("DOMContentLoaded", function () {
     }
 
     var LABELS = {
-      ok: ["Ran successfully", "ok"],
-      compile_error: ["Compilation error", "bad"],
-      runtime_error: ["Runtime error", "bad"],
-      timeout: ["Time limit exceeded", "bad"],
-      memory: ["Memory limit exceeded", "bad"],
-      output_limit: ["Output limit exceeded", "bad"],
-      rate_limited: ["Slow down", "warn"],
-      error: ["Could not run", "warn"]
+      ok: ["{% filter escapejs %}{% translate "Ran successfully" %}{% endfilter %}", "ok"],
+      compile_error: ["{% filter escapejs %}{% translate "Compilation error" %}{% endfilter %}", "bad"],
+      runtime_error: ["{% filter escapejs %}{% translate "Runtime error" %}{% endfilter %}", "bad"],
+      timeout: ["{% filter escapejs %}{% translate "Time limit exceeded" %}{% endfilter %}", "bad"],
+      memory: ["{% filter escapejs %}{% translate "Memory limit exceeded" %}{% endfilter %}", "bad"],
+      output_limit: ["{% filter escapejs %}{% translate "Output limit exceeded" %}{% endfilter %}", "bad"],
+      rate_limited: ["{% filter escapejs %}{% translate "Slow down" %}{% endfilter %}", "warn"],
+      error: ["{% filter escapejs %}{% translate "Could not run" %}{% endfilter %}", "warn"]
     };
 
     function render(d) {
-      var meta = LABELS[d.status] || ["Done", ""];
+      var meta = LABELS[d.status] || ["{% filter escapejs %}{% translate "Done" %}{% endfilter %}", ""];
       var html = '<div class="run-status ' + meta[1] + '">' + meta[0];
       if (d.status === "ok" && typeof d.cpu_time === "number") {
         html += ' <span class="run-time">' + d.cpu_time.toFixed(3) + ' s';
@@ -99,10 +99,10 @@ document.addEventListener("DOMContentLoaded", function () {
       }
       html += '</div>';
       if (d.message) html += '<div class="run-msg">' + esc(d.message) + '</div>';
-      if (d.compile_output) html += '<div class="run-label">Compiler output</div><pre>' + esc(d.compile_output) + '</pre>';
+      if (d.compile_output) html += '<div class="run-label">' + "{% filter escapejs %}{% translate "Compiler output" %}{% endfilter %}" + '</div><pre>' + esc(d.compile_output) + '</pre>';
       if (d.status !== "compile_error") {
-        html += '<div class="run-label">Output</div><pre>' + (d.stdout ? esc(d.stdout) : '<span class="run-empty">(no output)</span>') + (d.truncated ? '\n… (truncated)' : '') + '</pre>';
-        if (d.stderr) html += '<div class="run-label">Errors (stderr)</div><pre>' + esc(d.stderr) + '</pre>';
+        html += '<div class="run-label">' + "{% filter escapejs %}{% translate "Output" %}{% endfilter %}" + '</div><pre>' + (d.stdout ? esc(d.stdout) : '<span class="run-empty">' + "{% filter escapejs %}{% translate "(no output)" %}{% endfilter %}" + '</span>') + (d.truncated ? '\n… ' + "{% filter escapejs %}{% translate "(truncated)" %}{% endfilter %}" : '') + '</pre>';
+        if (d.stderr) html += '<div class="run-label">' + "{% filter escapejs %}{% translate "Errors (stderr)" %}{% endfilter %}" + '</div><pre>' + esc(d.stderr) + '</pre>';
       }
       out.innerHTML = html;
       out.hidden = false;
@@ -121,7 +121,7 @@ document.addEventListener("DOMContentLoaded", function () {
               if (d.status !== "queued") return resolve(d);
               if (Date.now() > deadline) {
                 return resolve({ status: "error",
-                  message: "The judge is busy or paused right now. Try again in a minute." });
+                  message: "{% filter escapejs %}{% translate "The judge is busy or paused right now. Try again in a minute." %}{% endfilter %}" });
               }
               setTimeout(tick, 700);
             })
@@ -139,9 +139,9 @@ document.addEventListener("DOMContentLoaded", function () {
       params.set("stdin", stdinEl ? stdinEl.value : "");
 
       runBtn.disabled = true;
-      runBtn.textContent = "Running…";
+      runBtn.textContent = "{% filter escapejs %}{% translate "Running…" %}{% endfilter %}";
       out.hidden = false;
-      out.innerHTML = '<div class="run-status">Running…</div>';
+      out.innerHTML = '<div class="run-status">' + "{% filter escapejs %}{% translate "Running…" %}{% endfilter %}" + '</div>';
 
       fetch(runUrl, {
         method: "POST",
@@ -155,11 +155,11 @@ document.addEventListener("DOMContentLoaded", function () {
       .then(function (d) { return d.status === "queued" ? waitFor(d.poll_url) : d; })
       .then(render)
       .catch(function () {
-        out.innerHTML = '<div class="run-status warn">Could not reach the server. Try again.</div>';
+        out.innerHTML = '<div class="run-status warn">' + "{% filter escapejs %}{% translate "Could not reach the server. Try again." %}{% endfilter %}" + '</div>';
       })
       .finally(function () {
         runBtn.disabled = false;
-        runBtn.textContent = "Run code";
+        runBtn.textContent = "{% filter escapejs %}{% translate "Run code" %}{% endfilter %}";
       });
     });
   }

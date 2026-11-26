@@ -1,0 +1,620 @@
+# Greek interface for the online judge.
+# Edit the msgstr lines, then run: python3 manage.py compilemessages -l el
+#, fuzzy
+msgid ""
+msgstr ""
+"Project-Id-Version: judge\n"
+"Report-Msgid-Bugs-To: \n"
+"POT-Creation-Date: 2026-11-26 18:44+0200\n"
+"PO-Revision-Date: 2026-11-26 18:00+0200\n"
+"Last-Translator: judge maintainers\n"
+"Language-Team: Greek\n"
+"Language: el\n"
+"MIME-Version: 1.0\n"
+"Content-Type: text/plain; charset=UTF-8\n"
+"Content-Transfer-Encoding: 8bit\n"
+"Plural-Forms: nplurals=2; plural=(n != 1);\n"
+
+msgid "This contest has finished."
+msgstr "Ο διαγωνισμός έχει τελειώσει."
+
+msgid ""
+"Registration for this contest is by invitation. Ask your teacher to add you."
+msgstr ""
+"Η εγγραφή σε αυτόν τον διαγωνισμό γίνεται μόνο με πρόσκληση. Ζήτησε από τον "
+"καθηγητή σου να σε προσθέσει."
+
+msgid "You're registered."
+msgstr "Η εγγραφή σου ολοκληρώθηκε."
+
+msgid "You were already registered."
+msgstr "Είσαι ήδη εγγεγραμμένος/η."
+
+msgid "The contest hasn't started yet."
+msgstr "Ο διαγωνισμός δεν έχει αρχίσει ακόμη."
+
+msgid "Register for the contest before submitting."
+msgstr "Κάνε εγγραφή στον διαγωνισμό πριν υποβάλεις."
+
+msgid "This contest is closed to submissions."
+msgstr "Ο διαγωνισμός δεν δέχεται πλέον υποβολές."
+
+#, python-format
+msgid "Please wait %(n)d seconds between submissions."
+msgstr "Περίμενε %(n)d δευτερόλεπτα ανάμεσα στις υποβολές."
+
+#, python-format
+msgid "You've reached the limit of %(n)d submissions per hour."
+msgstr "Έφτασες το όριο των %(n)d υποβολών την ώρα."
+
+msgid "This problem has no test data installed."
+msgstr "Αυτό το πρόβλημα δεν έχει ακόμη δεδομένα ελέγχου."
+
+msgid "Full name"
+msgstr "Ονοματεπώνυμο"
+
+msgid "Language"
+msgstr "Γλώσσα"
+
+msgid "Write your solution here."
+msgstr "Γράψε τη λύση σου εδώ."
+
+msgid "Source code"
+msgstr "Πηγαίος κώδικας"
+
+msgid "…or upload a file"
+msgstr "…ή ανέβασε αρχείο"
+
+#, python-format
+msgid "File is too large (limit %(kb)d KB)."
+msgstr "Το αρχείο είναι πολύ μεγάλο (όριο %(kb)d KB)."
+
+msgid ""
+"Could not read the file as UTF-8 text. If you saved it from a Windows "
+"editor, choose UTF-8 encoding."
+msgstr ""
+"Το αρχείο δεν διαβάζεται ως κείμενο UTF-8. Αν το αποθήκευσες από επεξεργαστή"
+" στα Windows, διάλεξε κωδικοποίηση UTF-8."
+
+msgid "Paste some code or upload a file."
+msgstr "Επικόλλησε κώδικα ή ανέβασε αρχείο."
+
+#, python-format
+msgid "Source is too large (limit %(kb)d KB)."
+msgstr "Ο κώδικας είναι πολύ μεγάλος (όριο %(kb)d KB)."
+
+msgid "IOI — subtask points, ranked by total score"
+msgstr "IOI — μονάδες ανά υποεργασία, κατάταξη με τη συνολική βαθμολογία"
+
+msgid "ICPC — solved count, ranked by penalty time"
+msgstr "ICPC — λυμένα προβλήματα, κατάταξη με τον χρόνο ποινής"
+
+msgid "Full — every test shown"
+msgstr "Πλήρης — φαίνεται κάθε έλεγχος"
+
+msgid "Subtask scores only"
+msgstr "Μόνο οι μονάδες των υποεργασιών"
+
+msgid "Verdict and first failing test"
+msgstr "Αποτέλεσμα και ο πρώτος έλεγχος που απέτυχε"
+
+msgid "Verdict only"
+msgstr "Μόνο το αποτέλεσμα"
+
+msgid "Not started"
+msgstr "Δεν έχει αρχίσει"
+
+msgid "Frozen"
+msgstr "Παγωμένος"
+
+msgid "Running"
+msgstr "Σε εξέλιξη"
+
+msgid "Finished"
+msgstr "Ολοκληρώθηκε"
+
+msgid "Queued"
+msgstr "Σε αναμονή"
+
+msgid "Judging"
+msgstr "Αξιολογείται"
+
+msgid "Judged"
+msgstr "Αξιολογήθηκε"
+
+msgid "Accepted"
+msgstr "Σωστή λύση"
+
+msgid "Partial"
+msgstr "Μερικώς σωστή"
+
+msgid "Wrong Answer"
+msgstr "Λάθος απάντηση"
+
+msgid "Time Limit Exceeded"
+msgstr "Υπέρβαση ορίου χρόνου"
+
+msgid "Memory Limit Exceeded"
+msgstr "Υπέρβαση ορίου μνήμης"
+
+msgid "Runtime Error"
+msgstr "Σφάλμα εκτέλεσης"
+
+msgid "Compilation Error"
+msgstr "Σφάλμα μεταγλώττισης"
+
+msgid "Output Limit Exceeded"
+msgstr "Υπέρβαση ορίου εξόδου"
+
+msgid "Judge Error"
+msgstr "Σφάλμα του συστήματος αξιολόγησης"
+
+msgid "Skipped"
+msgstr "Παραλείφθηκε"
+
+msgid "Done"
+msgstr "Ολοκληρώθηκε"
+
+msgid "Ran successfully"
+msgstr "Εκτελέστηκε επιτυχώς"
+
+msgid "Compilation error"
+msgstr "Σφάλμα μεταγλώττισης"
+
+msgid "Runtime error"
+msgstr "Σφάλμα εκτέλεσης"
+
+msgid "Time limit exceeded"
+msgstr "Υπέρβαση ορίου χρόνου"
+
+msgid "Memory limit exceeded"
+msgstr "Υπέρβαση ορίου μνήμης"
+
+msgid "Output limit exceeded"
+msgstr "Υπέρβαση ορίου εξόδου"
+
+msgid "Slow down"
+msgstr "Πιο αργά"
+
+msgid "Could not run"
+msgstr "Δεν ήταν δυνατή η εκτέλεση"
+
+msgid "Compiler output"
+msgstr "Μηνύματα μεταγλωττιστή"
+
+msgid "Output"
+msgstr "Έξοδος"
+
+msgid "(no output)"
+msgstr "(καμία έξοδος)"
+
+msgid "(truncated)"
+msgstr "(περικόπηκε)"
+
+msgid "Errors (stderr)"
+msgstr "Σφάλματα (stderr)"
+
+msgid "The judge is busy or paused right now. Try again in a minute."
+msgstr ""
+"Το σύστημα αξιολόγησης είναι απασχολημένο ή σε παύση. Δοκίμασε ξανά σε ένα "
+"λεπτό."
+
+msgid "Running…"
+msgstr "Εκτελείται…"
+
+msgid "Could not reach the server. Try again."
+msgstr "Δεν υπάρχει σύνδεση με τον διακομιστή. Δοκίμασε ξανά."
+
+msgid "Run code"
+msgstr "Εκτέλεση κώδικα"
+
+#, python-format
+msgid "Statement PDF (%(lang)s)"
+msgstr "Εκφώνηση PDF (%(lang)s)"
+
+msgid "Opens in a new tab."
+msgstr "Ανοίγει σε νέα καρτέλα."
+
+msgid ""
+"Your browser cannot display the PDF inline. Use the button above to open it."
+msgstr ""
+"Ο φυλλομετρητής σου δεν μπορεί να εμφανίσει το PDF εδώ. Πάτησε το κουμπί από"
+" πάνω για να το ανοίξεις."
+
+msgid "This statement is empty."
+msgstr "Η εκφώνηση είναι κενή."
+
+msgid "No statement has been added for this problem yet."
+msgstr "Δεν έχει προστεθεί ακόμη εκφώνηση για αυτό το πρόβλημα."
+
+msgid "Problems"
+msgstr "Προβλήματα"
+
+msgid "Contests"
+msgstr "Διαγωνισμοί"
+
+msgid "Submissions"
+msgstr "Υποβολές"
+
+msgid "Admin"
+msgstr "Διαχείριση"
+
+msgid "Toggle dark mode"
+msgstr "Εναλλαγή σκοτεινού θέματος"
+
+msgid "Sign out"
+msgstr "Αποσύνδεση"
+
+msgid "Sign in"
+msgstr "Σύνδεση"
+
+msgid "Create account"
+msgstr "Εγγραφή"
+
+msgid "Time remaining"
+msgstr "Χρόνος που απομένει"
+
+msgid "SCOREBOARD FROZEN"
+msgstr "Ο ΠΙΝΑΚΑΣ ΚΑΤΑΤΑΞΗΣ ΕΧΕΙ ΠΑΓΩΣΕΙ"
+
+msgid ""
+"You are not registered. Submissions only count towards the scoreboard if you"
+" register before you submit."
+msgstr ""
+"Δεν έχεις κάνει εγγραφή. Οι υποβολές μετράνε στην κατάταξη μόνο αν κάνεις "
+"εγγραφή πριν υποβάλεις."
+
+msgid "Register for this contest"
+msgstr "Εγγραφή στον διαγωνισμό"
+
+#, python-format
+msgid "<a href=\"%(login_url)s\">Sign in</a> to register."
+msgstr "<a href=\"%(login_url)s\">Συνδέσου</a> για να κάνεις εγγραφή."
+
+msgid "Problem"
+msgstr "Πρόβλημα"
+
+msgid "Limits"
+msgstr "Όρια"
+
+msgid "Your best"
+msgstr "Καλύτερο"
+
+msgid "Scoreboard"
+msgstr "Πίνακας κατάταξης"
+
+msgid "The problems appear when the contest starts."
+msgstr "Τα προβλήματα εμφανίζονται όταν αρχίσει ο διαγωνισμός."
+
+msgid "Register before the start; problems unseal when the clock does."
+msgstr ""
+"Κάνε εγγραφή πριν την έναρξη· τα προβλήματα εμφανίζονται μόλις ξεκινήσει ο "
+"χρόνος."
+
+msgid "Running now"
+msgstr "Σε εξέλιξη τώρα"
+
+msgid "REGISTERED"
+msgstr "ΕΓΓΕΓΡΑΜΜΕΝΟΣ/Η"
+
+msgid "FROZEN"
+msgstr "ΠΑΓΩΜΕΝΟΣ"
+
+#, python-format
+msgid "ends %(when)s"
+msgstr "λήγει %(when)s"
+
+msgid "Upcoming"
+msgstr "Προσεχείς"
+
+msgid "scoreboard"
+msgstr "πίνακας κατάταξης"
+
+msgid "No contests yet."
+msgstr "Δεν υπάρχουν ακόμη διαγωνισμοί."
+
+#, python-format
+msgid "%(pts)s points"
+msgstr "%(pts)s μονάδες"
+
+msgid "left"
+msgstr "απομένουν"
+
+msgid "Submit"
+msgstr "Υποβολή"
+
+msgid ""
+"The contest is over. Submissions still run, but they do not change the "
+"scoreboard."
+msgstr ""
+"Ο διαγωνισμός έχει τελειώσει. Οι υποβολές αξιολογούνται κανονικά, αλλά δεν "
+"αλλάζουν την κατάταξη."
+
+msgid "Compiles and runs on your own input below — not graded."
+msgstr ""
+"Μεταγλωττίζει και εκτελεί τον κώδικα με τη δική σου είσοδο παρακάτω — δεν "
+"βαθμολογείται."
+
+msgid "Custom input (stdin)"
+msgstr "Δική σου είσοδος (stdin)"
+
+msgid "Type the input your program should read."
+msgstr "Γράψε την είσοδο που θα διαβάσει το πρόγραμμά σου."
+
+msgid "Prefilled with the sample input — edit or clear it to run on your own."
+msgstr ""
+"Έχει συμπληρωθεί η είσοδος του παραδείγματος — άλλαξέ την ή σβήσ' την για να"
+" δοκιμάσεις τη δική σου."
+
+msgid "Submit solution"
+msgstr "Υποβολή λύσης"
+
+#, python-format
+msgid "Register on the <a href=\"%(url)s\">contest page</a> to submit."
+msgstr ""
+"Κάνε εγγραφή στη <a href=\"%(url)s\">σελίδα του διαγωνισμού</a> για να "
+"υποβάλεις."
+
+#, python-format
+msgid "<a href=\"%(login_url)s\">Sign in</a> to submit."
+msgstr "<a href=\"%(login_url)s\">Συνδέσου</a> για να υποβάλεις."
+
+msgid "Your submissions for this problem"
+msgstr "Οι υποβολές σου σε αυτό το πρόβλημα"
+
+msgid "When"
+msgstr "Πότε"
+
+msgid "Verdict"
+msgstr "Αποτέλεσμα"
+
+msgid "Score"
+msgstr "Μονάδες"
+
+msgid "UNRANKED"
+msgstr "ΕΚΤΟΣ ΚΑΤΑΤΑΞΗΣ"
+
+msgid "Ranked by problems solved, then penalty time."
+msgstr "Κατάταξη με τα λυμένα προβλήματα και μετά με τον χρόνο ποινής."
+
+msgid "Ranked by total score; ties broken by who got there first."
+msgstr ""
+"Κατάταξη με τη συνολική βαθμολογία· στις ισοβαθμίες προηγείται όποιος την "
+"πέτυχε πρώτος."
+
+#, python-format
+msgid ""
+"The scoreboard froze at %(when)s and will stay this way until the contest "
+"ends. Submissions after the freeze show as pending — you can see that "
+"someone submitted, not whether it worked."
+msgstr ""
+"Ο πίνακας κατάταξης πάγωσε στις %(when)s και θα μείνει έτσι μέχρι το τέλος "
+"του διαγωνισμού. Οι υποβολές μετά το πάγωμα φαίνονται σε αναμονή — βλέπεις "
+"ότι κάποιος υπέβαλε, όχι αν ήταν σωστό."
+
+msgid "Competitor"
+msgstr "Διαγωνιζόμενος/η"
+
+msgid "Solved"
+msgstr "Λυμένα"
+
+msgid "Total"
+msgstr "Σύνολο"
+
+msgid "Penalty"
+msgstr "Ποινή"
+
+msgid "Nobody has registered yet."
+msgstr "Δεν έχει κάνει κανείς εγγραφή ακόμη."
+
+msgid ""
+"<span class=\"mono\">+3</span> means solved on the fourth attempt; the small"
+" number is the minute it was accepted. <span class=\"mono\">−2</span> means "
+"two rejected attempts and not yet solved. Compilation errors are not counted"
+" as attempts."
+msgstr ""
+"Το <span class=\"mono\">+3</span> σημαίνει ότι λύθηκε στην τέταρτη "
+"προσπάθεια· ο μικρός αριθμός είναι το λεπτό που έγινε δεκτό. Το <span "
+"class=\"mono\">−2</span> σημαίνει δύο απορριφθείσες προσπάθειες χωρίς λύση "
+"ακόμη. Τα σφάλματα μεταγλώττισης δεν μετράνε ως προσπάθειες."
+
+msgid "Each cell shows the best score achieved on that problem."
+msgstr "Κάθε κελί δείχνει την καλύτερη βαθμολογία σε εκείνο το πρόβλημα."
+
+msgid "The problems are sealed until the contest starts."
+msgstr "Τα προβλήματα είναι κλειδωμένα μέχρι να αρχίσει ο διαγωνισμός."
+
+#, python-format
+msgid "Starts %(when)s (server time)."
+msgstr "Αρχίζει %(when)s (ώρα διακομιστή)."
+
+msgid "Back to the contest"
+msgstr "Πίσω στον διαγωνισμό"
+
+#, python-format
+msgid "%(n)s subtask"
+msgid_plural "%(n)s subtasks"
+msgstr[0] "%(n)s υποεργασία"
+msgstr[1] "%(n)s υποεργασίες"
+
+msgid ""
+"Uploading a .cpp or .py file sets the language automatically. Tabs are "
+"preserved. Uploading a file overrides the editor contents."
+msgstr ""
+"Αν ανεβάσεις αρχείο .cpp ή .py, η γλώσσα επιλέγεται αυτόματα. Τα tabs "
+"διατηρούνται. Το αρχείο αντικαθιστά ό,τι έχεις γράψει στον επεξεργαστή."
+
+msgid "Your recent submissions"
+msgstr "Οι πρόσφατες υποβολές σου"
+
+#, python-format
+msgid "<a href=\"%(login_url)s\">Sign in</a> to submit a solution."
+msgstr "<a href=\"%(login_url)s\">Συνδέσου</a> για να υποβάλεις λύση."
+
+msgid "Pick a problem, read the statement, submit C++ or Python."
+msgstr "Διάλεξε πρόβλημα, διάβασε την εκφώνηση, υπόβαλε σε C++ ή Python."
+
+msgid "Filter by topic"
+msgstr "Φίλτρο ανά θεματική ενότητα"
+
+msgid "All"
+msgstr "Όλα"
+
+msgid "Code"
+msgstr "Κωδικός"
+
+msgid "Title"
+msgstr "Τίτλος"
+
+msgid "Topics"
+msgstr "Ενότητες"
+
+msgid "Subtasks"
+msgstr "Υποεργασίες"
+
+msgid "DRAFT"
+msgstr "ΠΡΟΧΕΙΡΟ"
+
+#, python-format
+msgid "No problems tagged %(tag)s yet."
+msgstr "Δεν υπάρχουν ακόμη προβλήματα με την ετικέτα %(tag)s."
+
+msgid "Show all problems"
+msgstr "Εμφάνιση όλων των προβλημάτων"
+
+msgid ""
+"No problems yet. A teacher adds them from the admin, under Problems &rarr; "
+"Upload package."
+msgstr ""
+"Δεν υπάρχουν ακόμη προβλήματα. Ο καθηγητής τα προσθέτει από τη διαχείριση, "
+"στο Προβλήματα &rarr; Ανέβασμα πακέτου."
+
+#, python-format
+msgid "Submission %(id)s"
+msgstr "Υποβολή %(id)s"
+
+msgid "practice, not ranked"
+msgstr "εξάσκηση, εκτός κατάταξης"
+
+msgid "Submission"
+msgstr "Υποβολή"
+
+msgid "This page updates by itself when the result is ready."
+msgstr "Η σελίδα ενημερώνεται μόνη της μόλις βγει το αποτέλεσμα."
+
+#, python-format
+msgid "Subtask %(i)s: %(got)s of %(of)s points"
+msgstr "Υποεργασία %(i)s: %(got)s από %(of)s μονάδες"
+
+msgid "Each block is one subtask, sized by what it is worth."
+msgstr ""
+"Κάθε κομμάτι είναι μία υποεργασία, με μέγεθος ανάλογο των μονάδων της."
+
+#, python-format
+msgid "Slowest test %(t)s s"
+msgstr "Πιο αργός έλεγχος %(t)s s"
+
+#, python-format
+msgid "peak %(kb)s KB"
+msgstr "μέγιστη μνήμη %(kb)s KB"
+
+msgid "Subtask"
+msgstr "Υποεργασία"
+
+msgid "Test"
+msgstr "Έλεγχος"
+
+msgid "Time"
+msgstr "Χρόνος"
+
+msgid "Detail"
+msgstr "Λεπτομέρειες"
+
+msgid "Per-test detail is hidden while the contest is running."
+msgstr "Οι λεπτομέρειες ανά έλεγχο είναι κρυφές όσο τρέχει ο διαγωνισμός."
+
+msgid "No test detail available."
+msgstr "Δεν υπάρχουν λεπτομέρειες ελέγχων."
+
+msgid "Source"
+msgstr "Κώδικας"
+
+msgid "All users."
+msgstr "Όλοι οι χρήστες."
+
+msgid "Yours only."
+msgstr "Μόνο οι δικές σου."
+
+msgid "User"
+msgstr "Χρήστης"
+
+msgid "Lang"
+msgstr "Γλώσσα"
+
+msgid "Nothing submitted yet."
+msgstr "Δεν έχεις υποβάλει τίποτα ακόμη."
+
+msgid "newer"
+msgstr "νεότερες"
+
+#, python-format
+msgid "page %(n)s of %(total)s"
+msgstr "σελίδα %(n)s από %(total)s"
+
+msgid "older"
+msgstr "παλαιότερες"
+
+msgid "That username and password don't match. Check both and try again."
+msgstr ""
+"Το όνομα χρήστη και ο κωδικός δεν ταιριάζουν. Έλεγξε και τα δύο και δοκίμασε"
+" ξανά."
+
+msgid "Username"
+msgstr "Όνομα χρήστη"
+
+msgid "Password"
+msgstr "Κωδικός πρόσβασης"
+
+#, python-format
+msgid "No account? <a href=\"%(register_url)s\">Create one</a>."
+msgstr "Δεν έχεις λογαριασμό; <a href=\"%(register_url)s\">Φτιάξε έναν</a>."
+
+msgid "Pick a username you'll recognise on a scoreboard."
+msgstr "Διάλεξε ένα όνομα χρήστη που θα αναγνωρίζεις στον πίνακα κατάταξης."
+
+#, python-format
+msgid ""
+"You've reached the limit of %(n)d submissions per hour. Take a moment, then "
+"try again."
+msgstr ""
+"Έφτασες το όριο των %(n)d υποβολών την ώρα. Κάνε ένα διάλειμμα και δοκίμασε "
+"ξανά."
+
+msgid "This problem has no test data installed yet."
+msgstr "Αυτό το πρόβλημα δεν έχει ακόμη δεδομένα ελέγχου."
+
+msgid "Unknown language."
+msgstr "Άγνωστη γλώσσα."
+
+msgid "There's no code to run."
+msgstr "Δεν υπάρχει κώδικας για εκτέλεση."
+
+msgid "Your code is too large."
+msgstr "Ο κώδικάς σου είναι πολύ μεγάλος."
+
+#, python-format
+msgid "Your input is too large (limit %(kb)d KB)."
+msgstr "Η είσοδός σου είναι πολύ μεγάλη (όριο %(kb)d KB)."
+
+msgid ""
+"You've reached the hourly Run limit. Submit your solution, or try again "
+"later."
+msgstr ""
+"Έφτασες το ωριαίο όριο εκτελέσεων. Υπόβαλε τη λύση σου ή δοκίμασε ξανά "
+"αργότερα."
+
+msgid "You're running very frequently — wait a few seconds and try again."
+msgstr "Εκτελείς πολύ συχνά — περίμενε λίγα δευτερόλεπτα και δοκίμασε ξανά."
+
+msgid "Welcome. Your account is ready."
+msgstr "Καλώς ήρθες! Ο λογαριασμός σου είναι έτοιμος."

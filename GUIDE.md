@@ -220,6 +220,27 @@ Worth knowing, so you can answer questions:
   subtask scores only, verdict alone) depends on the contest's feedback
   setting.
 
+## Greek or English
+
+The site opens in **English**. The **EN | ΕΛ** switch in the top bar changes
+the whole interface (menus, buttons, messages, Run code results and the
+admin) to Greek, and each browser remembers its choice. Verdict codes (AC,
+WA, TLE, MLE …) stay in English on purpose: they are what students meet in
+real competitions. Problem statements have their own Greek/English switch,
+as before.
+
+Each tag has an English name and an optional Greek name (Admin → Tags,
+"Greek name"); the problem list shows whichever matches the interface.
+
+To reword the Greek, edit `web/locale/el/LC_MESSAGES/django.po` (each
+`msgid` is the English, each `msgstr` the Greek), then on the server:
+
+```bash
+cd /srv/oj/app/web
+sudo -u oj /srv/oj/venv/bin/python manage.py compilemessages -l el   # needs: apt install gettext
+sudo systemctl restart oj-web
+```
+
 ## Adding a problem
 
 **Admin → Problems → Upload package** (top-right button on the problem

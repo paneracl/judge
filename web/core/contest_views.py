@@ -8,6 +8,7 @@ from django.contrib.auth.decorators import login_required
 from django.http import Http404, JsonResponse
 from django.shortcuts import get_object_or_404, redirect, render
 from django.utils import timezone
+from django.utils.translation import gettext as _
 
 from . import scoreboard as scoreboard_module
 from . import statements as statements_module
@@ -89,16 +90,16 @@ def contest_register(request, slug):
     if request.method != "POST":
         return redirect(contest)
     if contest.has_ended:
-        messages.error(request, "This contest has finished.")
+        messages.error(request, _("This contest has finished."))
     elif not contest.open_registration and not request.user.is_staff:
-        messages.error(request, "Registration for this contest is by invitation. "
-                                "Ask your teacher to add you.")
+        messages.error(request, _("Registration for this contest is by invitation. "
+                                  "Ask your teacher to add you."))
     else:
-        _, created = Participation.objects.get_or_create(
+        _participation, created = Participation.objects.get_or_create(
             contest=contest, user=request.user,
             defaults={"is_hidden": request.user.is_staff})
-        messages.success(request, "You're registered." if created
-                         else "You were already registered.")
+        messages.success(request, _("You're registered.") if created
+                         else _("You were already registered."))
     return redirect(contest)
 
 
@@ -161,11 +162,11 @@ def contest_submit(request, slug, label):
 
     if not contest.can_submit(request.user):
         if not contest.has_started:
-            messages.error(request, "The contest hasn't started yet.")
+            messages.error(request, _("The contest hasn't started yet."))
         elif contest.is_running and not contest.is_registered(request.user):
-            messages.error(request, "Register for the contest before submitting.")
+            messages.error(request, _("Register for the contest before submitting."))
         else:
-            messages.error(request, "This contest is closed to submissions.")
+            messages.error(request, _("This contest is closed to submissions."))
         return redirect("contest_problem", slug=contest.slug, label=contest_problem.label)
 
     form = SubmitForm(request.POST, request.FILES)
@@ -185,7 +186,7 @@ def contest_submit(request, slug, label):
     if cooldown and not request.user.is_staff:
         since = timezone.now() - timedelta(seconds=cooldown)
         if Submission.objects.filter(user=request.user, created_at__gte=since).exists():
-            messages.error(request, f"Please wait {cooldown} seconds between submissions.")
+            messages.error(request, _("Please wait %(n)d seconds between submissions.") % {"n": cooldown})
             return redirect("contest_problem", slug=contest.slug,
                             label=contest_problem.label)
 
@@ -195,12 +196,12 @@ def contest_submit(request, slug, label):
         if Submission.objects.filter(user=request.user,
                                      created_at__gte=hour_ago).count() >= cap:
             messages.error(request,
-                           f"You've reached the limit of {cap} submissions per hour.")
+                           _("You've reached the limit of %(n)d submissions per hour.") % {"n": cap})
             return redirect("contest_problem", slug=contest.slug,
                             label=contest_problem.label)
 
     if not contest_problem.problem.package_exists:
-        messages.error(request, "This problem has no test data installed.")
+        messages.error(request, _("This problem has no test data installed."))
         return redirect("contest_problem", slug=contest.slug, label=contest_problem.label)
 
     now = timezone.now()

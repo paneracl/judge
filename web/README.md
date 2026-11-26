@@ -108,7 +108,7 @@ So stopping `oj-worker.target` stops Run Code too, and the web tier keeps its
 locked-down systemd unit. Because it runs untrusted code on demand, it has
 its own limits, separate from submissions
 and staff-exempt: `RUN_PER_MINUTE` (default 6) and `RUN_HOURLY_CAP` (default
-80), plus `MAX_RUN_INPUT_BYTES` (default 64 KB) on the custom input. Inside a
+100), plus `MAX_RUN_INPUT_BYTES` (default 64 KB) on the custom input. Inside a
 contest the run endpoint is gated by the same seal as viewing the problem, so
 a sealed problem cannot be run before it opens.
 

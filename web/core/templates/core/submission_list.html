@@ -1,12 +1,13 @@
 {% extends "core/base.html" %}
-{% block title %}Submissions{% endblock %}
+{% load i18n %}
+{% block title %}{% translate "Submissions" %}{% endblock %}
 {% block content %}
-<h1>Submissions</h1>
-<p class="sub">{% if user.is_staff %}All users.{% else %}Yours only.{% endif %}</p>
+<h1>{% translate "Submissions" %}</h1>
+<p class="sub">{% if user.is_staff %}{% translate "All users." %}{% else %}{% translate "Yours only." %}{% endif %}</p>
 <table>
   <thead><tr>
-    <th>#</th><th>When</th>{% if user.is_staff %}<th>User</th>{% endif %}
-    <th>Problem</th><th class="hide-sm">Lang</th><th>Verdict</th><th class="num">Score</th>
+    <th>#</th><th>{% translate "When" %}</th>{% if user.is_staff %}<th>{% translate "User" %}</th>{% endif %}
+    <th>{% translate "Problem" %}</th><th class="hide-sm">{% translate "Lang" %}</th><th>{% translate "Verdict" %}</th><th class="num">{% translate "Score" %}</th>
   </tr></thead>
   <tbody>
   {% for s in page %}
@@ -21,15 +22,15 @@
       <td class="num">{{ s.score|floatformat:"-2" }}</td>
     </tr>
   {% empty %}
-    <tr><td colspan="7" class="empty">Nothing submitted yet.</td></tr>
+    <tr><td colspan="7" class="empty">{% translate "Nothing submitted yet." %}</td></tr>
   {% endfor %}
   </tbody>
 </table>
 {% if page.has_other_pages %}
 <p class="sub" style="margin-top:1rem">
-  {% if page.has_previous %}<a href="?page={{ page.previous_page_number }}">← newer</a>{% endif %}
-  <span style="color:var(--muted)"> page {{ page.number }} of {{ page.paginator.num_pages }} </span>
-  {% if page.has_next %}<a href="?page={{ page.next_page_number }}">older →</a>{% endif %}
+  {% if page.has_previous %}<a href="?page={{ page.previous_page_number }}">← {% translate "newer" %}</a>{% endif %}
+  <span style="color:var(--muted)"> {% blocktranslate with n=page.number total=page.paginator.num_pages %}page {{ n }} of {{ total }}{% endblocktranslate %} </span>
+  {% if page.has_next %}<a href="?page={{ page.next_page_number }}">{% translate "older" %} →</a>{% endif %}
 </p>
 {% endif %}
 {% endblock %}

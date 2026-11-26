@@ -12,6 +12,7 @@ from django.http import Http404, JsonResponse
 from django.shortcuts import get_object_or_404, redirect, render
 from django.urls import reverse
 from django.utils import timezone
+from django.utils.translation import gettext as _
 
 from . import statements as statements_module
 import json
@@ -101,7 +102,7 @@ def submit(request, code):
         since = timezone.now() - timedelta(seconds=cooldown)
         if Submission.objects.filter(user=request.user, created_at__gte=since).exists():
             messages.error(request,
-                           f"Please wait {cooldown} seconds between submissions.")
+                           _("Please wait %(n)d seconds between submissions.") % {"n": cooldown})
             return redirect(problem)
 
     cap = settings.SUBMIT_HOURLY_CAP
@@ -110,12 +111,12 @@ def submit(request, code):
         if Submission.objects.filter(user=request.user,
                                      created_at__gte=hour_ago).count() >= cap:
             messages.error(request,
-                           f"You've reached the limit of {cap} submissions per hour. "
-                           f"Take a moment, then try again.")
+                           _("You've reached the limit of %(n)d submissions per hour. "
+                             "Take a moment, then try again.") % {"n": cap})
             return redirect(problem)
 
     if not problem.package_exists:
-        messages.error(request, "This problem has no test data installed yet.")
+        messages.error(request, _("This problem has no test data installed yet."))
         return redirect(problem)
 
     submission = Submission.objects.create(
@@ -226,17 +227,17 @@ def _run_code_for(request, problem):
         return JsonResponse({"status": "error", "message": "POST required"}, status=405)
     if not problem.package_exists:
         return JsonResponse({"status": "error",
-                             "message": "This problem has no test data installed."})
+                             "message": _("This problem has no test data installed.")})
 
     language = request.POST.get("language", languages.DEFAULT_LANGUAGE)
     if language not in languages.LANGUAGES:
-        return JsonResponse({"status": "error", "message": "Unknown language."})
+        return JsonResponse({"status": "error", "message": _("Unknown language.")})
 
     source = (request.POST.get("source") or "").replace("\r\n", "\n")
     if not source.strip():
-        return JsonResponse({"status": "error", "message": "There's no code to run."})
+        return JsonResponse({"status": "error", "message": _("There's no code to run.")})
     if len(source.encode("utf-8")) > settings.MAX_SOURCE_BYTES:
-        return JsonResponse({"status": "error", "message": "Your code is too large."})
+        return JsonResponse({"status": "error", "message": _("Your code is too large.")})
 
     stdin_text = (request.POST.get("stdin") or "").replace("\r\n", "\n")
     # Empty box -> run against the problem's sample input, so a student who
@@ -250,7 +251,7 @@ def _run_code_for(request, problem):
     if len(stdin_text.encode("utf-8")) > settings.MAX_RUN_INPUT_BYTES:
         limit_kb = settings.MAX_RUN_INPUT_BYTES // 1024
         return JsonResponse({"status": "error",
-                             "message": f"Your input is too large (limit {limit_kb} KB)."})
+                             "message": _("Your input is too large (limit %(kb)d KB).") % {"kb": limit_kb}})
 
     # --- rate limiting (staff exempt) ------------------------------------
     if not request.user.is_staff:
@@ -261,13 +262,13 @@ def _run_code_for(request, problem):
         hourly = recent.count()
         if hourly >= settings.RUN_HOURLY_CAP:
             return JsonResponse({"status": "rate_limited",
-                                 "message": "You've reached the hourly Run limit. "
-                                            "Submit your solution, or try again later."})
+                                 "message": _("You've reached the hourly Run limit. "
+                                              "Submit your solution, or try again later.")})
         per_minute = recent.filter(created_at__gte=minute_ago).count()
         if per_minute >= settings.RUN_PER_MINUTE:
             return JsonResponse({"status": "rate_limited",
-                                 "message": "You're running very frequently — "
-                                            "wait a few seconds and try again."})
+                                 "message": _("You're running very frequently — "
+                                              "wait a few seconds and try again.")})
 
     RunEvent.objects.create(user=request.user)
     if not request.user.is_staff:
@@ -315,6 +316,6 @@ def register(request):
         # to be told which one vouches for a user who never typed a password
         # into the login form; without this, every sign-up is a 500.
         login(request, user, backend="django.contrib.auth.backends.ModelBackend")
-        messages.success(request, "Welcome. Your account is ready.")
+        messages.success(request, _("Welcome. Your account is ready."))
         return redirect("problem_list")
     return render(request, "registration/register.html", {"form": form})

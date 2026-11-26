@@ -28,10 +28,10 @@ class StatementInline(admin.StackedInline):
 
 @admin.register(Tag)
 class TagAdmin(admin.ModelAdmin):
-    list_display = ("name", "slug", "order", "problem_count")
+    list_display = ("name", "name_el", "slug", "order", "problem_count")
     list_editable = ("order",)
     prepopulated_fields = {"slug": ("name",)}
-    search_fields = ("name", "slug")
+    search_fields = ("name", "name_el", "slug")
 
     @admin.display(description="Problems")
     def problem_count(self, obj) -> int:

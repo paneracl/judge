@@ -1,4 +1,5 @@
 {% extends "core/base.html" %}
+{% load i18n %}
 {% block title %}{{ problem.code }} — {{ problem.title }}{% endblock %}
 {% block head_extra %}{% include "core/_katex.html" %}{% include "core/_editor.html" %}{% endblock %}
 {% block content %}
@@ -6,8 +7,8 @@
 <p class="sub"><span class="mono">{{ problem.code }}</span> ·
   {{ problem.time_limit|floatformat:"-2" }} s ·
   {{ problem.memory_limit_mb }} MB ·
-  {{ problem.subtask_count }} subtask{{ problem.subtask_count|pluralize }} ·
-  {{ problem.max_score|floatformat:"-2" }} points</p>
+  {% blocktranslate count n=problem.subtask_count %}{{ n }} subtask{% plural %}{{ n }} subtasks{% endblocktranslate %} ·
+  {% blocktranslate with pts=problem.max_score|floatformat:"-2" %}{{ pts }} points{% endblocktranslate %}</p>
 
 <div class="card">
   {% url 'problem_statement_pdf' problem.code statement.language as pdf_url %}
@@ -15,39 +16,39 @@
 </div>
 
 {% if user.is_authenticated %}
-<h2>Submit</h2>
+<h2>{% translate "Submit" %}</h2>
 <form method="post" action="{% url 'submit' problem.code %}" enctype="multipart/form-data" class="card">
   {% csrf_token %}
   {% if form.non_field_errors %}<ul class="errorlist">
     {% for e in form.non_field_errors %}<li>{{ e }}</li>{% endfor %}</ul>{% endif %}
-  <label for="{{ form.language.id_for_label }}">Language</label>
+  <label for="{{ form.language.id_for_label }}">{{ form.language.label }}</label>
   {{ form.language }}
-  <label for="{{ form.source.id_for_label }}">Source code</label>
+  <label for="{{ form.source.id_for_label }}">{{ form.source.label }}</label>
   {{ form.source }}
-  <label for="{{ form.upload.id_for_label }}">…or upload a file</label>
+  <label for="{{ form.upload.id_for_label }}">{{ form.upload.label }}</label>
   {{ form.upload }}
-  <p class="hint">Uploading a .cpp or .py file sets the language automatically.
-    Tabs are preserved. Uploading a file overrides the editor contents.</p>
+  <p class="hint">{% blocktranslate trimmed %}Uploading a .cpp or .py file sets the language automatically.
+    Tabs are preserved. Uploading a file overrides the editor contents.{% endblocktranslate %}</p>
 
   <div class="run-panel" data-run-url="{% url 'run_code' problem.code %}">
     <div class="run-head">
-      <button type="button" class="run-btn" id="run-btn">Run code</button>
-      <span class="run-note">Compiles and runs on your own input below — not graded.</span>
+      <button type="button" class="run-btn" id="run-btn">{% translate "Run code" %}</button>
+      <span class="run-note">{% translate "Compiles and runs on your own input below — not graded." %}</span>
     </div>
-    <label for="run-stdin">Custom input (stdin)</label>
+    <label for="run-stdin">{% translate "Custom input (stdin)" %}</label>
     <textarea id="run-stdin" class="run-stdin" rows="4" spellcheck="false"
-              placeholder="Type the input your program should read.">{{ sample_input }}</textarea>
-    {% if sample_input %}<p class="hint run-sample-hint">Prefilled with the sample input — edit or clear it to run on your own.</p>{% endif %}
+              placeholder="{% translate 'Type the input your program should read.' %}">{{ sample_input }}</textarea>
+    {% if sample_input %}<p class="hint run-sample-hint">{% translate "Prefilled with the sample input — edit or clear it to run on your own." %}</p>{% endif %}
     <div class="run-output" id="run-output" hidden></div>
   </div>
 
-  <p style="margin-top:1rem"><button type="submit">Submit solution</button></p>
+  <p style="margin-top:1rem"><button type="submit">{% translate "Submit solution" %}</button></p>
 </form>
 
 {% if recent %}
-<h2>Your recent submissions</h2>
+<h2>{% translate "Your recent submissions" %}</h2>
 <table>
-  <thead><tr><th>When</th><th>Language</th><th>Verdict</th><th class="num">Score</th></tr></thead>
+  <thead><tr><th>{% translate "When" %}</th><th>{% translate "Language" %}</th><th>{% translate "Verdict" %}</th><th class="num">{% translate "Score" %}</th></tr></thead>
   <tbody>
   {% for s in recent %}
     <tr>
@@ -63,6 +64,6 @@
 {% endif %}
 
 {% else %}
-<div class="card"><a href="{% url 'login' %}">Sign in</a> to submit a solution.</div>
+{% url 'login' as login_url %}<div class="card">{% blocktranslate %}<a href="{{ login_url }}">Sign in</a> to submit a solution.{% endblocktranslate %}</div>
 {% endif %}
 {% endblock %}

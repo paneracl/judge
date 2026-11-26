@@ -572,3 +572,58 @@ class TagTests(TestCase):
         page = self.client.get(f"/admin/core/problem/{self.p1.pk}/change/").content.decode()
         self.assertIn('name="tags"', page)
         self.assertEqual(self.client.get("/admin/core/tag/").status_code, 200)
+
+
+class LanguageTests(TestCase):
+    """English by default, Greek on request, chosen per browser."""
+
+    def setUp(self):
+        Problem.objects.create(code="p1", title="P1", is_public=True)
+
+    def test_english_by_default_even_for_greek_browsers(self):
+        page = self.client.get("/", HTTP_ACCEPT_LANGUAGE="el").content.decode()
+        self.assertIn('<html lang="en">', page)
+        self.assertIn(">Problems<", page)
+
+    def test_switch_to_greek_and_back(self):
+        r = self.client.post("/i18n/setlang/", {"language": "el", "next": "/"})
+        self.assertEqual(r.status_code, 302)
+        page = self.client.get("/").content.decode()
+        self.assertIn('<html lang="el">', page)
+        self.assertIn(">Προβλήματα<", page)
+        self.client.post("/i18n/setlang/", {"language": "en", "next": "/"})
+        self.assertIn(">Problems<", self.client.get("/").content.decode())
+
+    def test_greek_messages_from_code(self):
+        self.client.post("/i18n/setlang/", {"language": "el", "next": "/"})
+        r = self.client.post("/accounts/register/", {
+            "username": "maria", "password1": "Very-long-pw-123",
+            "password2": "Very-long-pw-123"}, follow=True)
+        self.assertIn("Καλώς ήρθες", r.content.decode())
+
+    def test_greek_translation_is_complete(self):
+        # Every entry after the header needs a non-empty msgstr (or msgstr[n]),
+        # and none may be marked fuzzy, which gettext silently ignores.
+        import re
+        from django.conf import settings
+        text = (settings.BASE_DIR / "locale/el/LC_MESSAGES/django.po").read_text()
+        blocks = [b for b in text.split("\n\n") if "msgid" in b][1:]
+        empty = [b for b in blocks
+                 if re.search(r'^msgstr(\[\d\])? ""\n(?!")', b + "\n", re.M)]
+        self.assertEqual(empty, [])
+        self.assertNotIn("#, fuzzy", text.split("\n\n", 1)[1])
+
+    def test_unknown_language_cookie_falls_back_to_english(self):
+        self.client.cookies["django_language"] = "fr"
+        self.assertIn(">Problems<", self.client.get("/").content.decode())
+
+
+class TagLanguageTests(TestCase):
+
+    def test_tags_show_greek_names_in_greek(self):
+        from core.models import Tag
+        p = Problem.objects.create(code="p1", title="P1", is_public=True)
+        p.tags.add(Tag.objects.get(slug="loops"))
+        self.assertIn(">Loops<", self.client.get("/").content.decode())
+        self.client.post("/i18n/setlang/", {"language": "el", "next": "/"})
+        self.assertIn(">Δομές επανάληψης<", self.client.get("/").content.decode())

@@ -66,6 +66,7 @@ MIDDLEWARE = [
     # installed the line is dropped below and nginx handles statics.
     "whitenoise.middleware.WhiteNoiseMiddleware",
     "django.contrib.sessions.middleware.SessionMiddleware",
+    "core.middleware.CookieLocaleMiddleware",
     "django.middleware.common.CommonMiddleware",
     "django.middleware.csrf.CsrfViewMiddleware",
     "django.contrib.auth.middleware.AuthenticationMiddleware",
@@ -96,6 +97,7 @@ TEMPLATES = [{
     "APP_DIRS": True,
     "OPTIONS": {"context_processors": [
         "django.template.context_processors.request",
+        "django.template.context_processors.i18n",
         "django.contrib.auth.context_processors.auth",
         "django.contrib.messages.context_processors.messages",
     ]},
@@ -126,7 +128,13 @@ AUTH_PASSWORD_VALIDATORS = [
     {"NAME": "django.contrib.auth.password_validation.NumericPasswordValidator"},
 ]
 
-LANGUAGE_CODE = "en-us"
+# Interface language. English is the default for everyone; a student can
+# switch to Greek from the top bar and the choice is kept in a cookie. The
+# browser's own language is deliberately ignored (see core.middleware).
+LANGUAGE_CODE = "en"
+LANGUAGES = [("en", "English"), ("el", "Ελληνικά")]
+LOCALE_PATHS = [BASE_DIR / "locale"]
+LANGUAGE_COOKIE_AGE = 365 * 24 * 3600
 TIME_ZONE = os.environ.get("OJ_TIME_ZONE", "Asia/Nicosia")
 USE_I18N = True
 USE_TZ = True
@@ -183,7 +191,7 @@ SUBMIT_HOURLY_CAP = int(os.environ.get("OJ_SUBMIT_HOURLY_CAP", "60"))
 # Staff are exempt. Tighten RUN_PER_MINUTE first if the box ever feels the
 # load during a contest.
 RUN_PER_MINUTE = int(os.environ.get("OJ_RUN_PER_MINUTE", "6"))
-RUN_HOURLY_CAP = int(os.environ.get("OJ_RUN_HOURLY_CAP", "80"))
+RUN_HOURLY_CAP = int(os.environ.get("OJ_RUN_HOURLY_CAP", "100"))
 
 # Largest custom input a student may paste into Run Code, bytes.
 MAX_RUN_INPUT_BYTES = int(os.environ.get("OJ_MAX_RUN_INPUT_BYTES", 64 * 1024))
