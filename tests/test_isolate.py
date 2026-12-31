@@ -15,6 +15,7 @@ as a quietly passing test.
 
 from __future__ import annotations
 
+import json
 import os
 import shutil
 import tempfile
@@ -295,6 +296,101 @@ class ConcurrencyTests(unittest.TestCase):
         for thread in threads:
             thread.join()
         self.assertEqual(results, {BOX + 1 + i: str(10 + i) for i in range(4)})
+
+
+# Correct only while it finds no trace of an earlier run; anything a program
+# can leave behind for its next test shows up as a wrong answer.
+REMEMBERS = r'''
+#include <bits/stdc++.h>
+using namespace std;
+int main(){
+  bool seen = ifstream("%PATH%").good();
+  { ofstream o("%PATH%"); o << "x"; }
+  int n; cin>>n; long long s=0,x; for(int i=0;i<n;i++){cin>>x;s+=x;}
+  if (seen) cout << "REMEMBERED\n"; else cout << s << "\n";
+}
+'''
+
+
+@unittest.skipUnless(HAVE_ISOLATE, "isolate not installed")
+class NoTraceTests(unittest.TestCase):
+    """A program can write to stdout and stderr and nowhere else."""
+
+    PLACES = ("/box", "/tmp", "/var/tmp", "/dev/shm", "/dev/mqueue", "/io", "/dev")
+
+    def test_nothing_survives_between_tests(self):
+        for place in self.PLACES:
+            with self.subTest(place=place):
+                report = judge(SUMSUB, REMEMBERS.replace("%PATH%", place + "/oj-note"),
+                               "cpp17", box_id=BOX)
+                self.assertEqual(report.verdict.value, "AC")
+
+    def test_cannot_create_files(self):
+        src = r'''
+#include <cstdio>
+#include <string>
+int main(){
+  for (std::string d : {"/box","/tmp","/var/tmp","/dev/shm","/dev/mqueue","/io","/dev"})
+    for (int i = 0; i < 3; i++)
+      if (FILE *f = fopen((d + "/fill" + std::to_string(i)).c_str(), "w")) {
+        printf("%s ", d.c_str()); fclose(f);
+      }
+  for (const char *p : {"/box/input.txt", "/box/solution"})
+    if (fopen(p, "r+")) printf("%s ", p);
+  if (!rename("/io/output.txt", "/io/kept")) printf("rename ");
+  if (!remove("/io/stderr.txt")) printf("remove ");
+}'''
+        result = run_once(SUMSUB, src, "cpp17", "", box_id=BOX)
+        self.assertEqual((result.status, result.stdout), ("ok", ""))
+
+
+@unittest.skipUnless(HAVE_ISOLATE, "isolate not installed")
+class CustomCheckerTests(unittest.TestCase):
+    """Custom checkers work, and are as contained as submissions are."""
+
+    def check(self, body, source=AC_CPP):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp) / "p"
+            shutil.copytree(SUMSUB.root, root)
+            spec = json.loads((root / "problem.json").read_text())
+            spec["checker"] = {"type": "custom", "timeout": 1}
+            (root / "problem.json").write_text(json.dumps(spec))
+            (root / "checker").mkdir()
+            (root / "checker" / "helper.h").write_text("#include <bits/stdc++.h>\n")
+            (root / "checker" / "checker.cpp").write_text(
+                '#include "helper.h"\nusing namespace std;\n'
+                "int main(int argc, char **argv){\n"
+                "  ifstream in(argv[1]), out(argv[2]), ans(argv[3]);\n" + body + "\n}\n")
+            first = judge(Problem(root), source, "cpp17", box_id=BOX)
+            again = judge(Problem(root), source, "cpp17", box_id=BOX)   # cached binary
+            self.assertEqual((first.verdict, first.score), (again.verdict, again.score))
+            return first
+
+    COMPARE = "long long a=0,b=0; out>>a; ans>>b; return a==b ? 0 : 1;"
+
+    def test_accepts_and_rejects(self):
+        self.assertEqual(self.check(self.COMPARE).verdict.value, "AC")
+        self.assertEqual(self.check(self.COMPARE, "int main(){}").verdict.value, "WA")
+
+    def test_partial_score(self):
+        report = self.check('cerr << "0.5 half right"; return 1;')
+        self.assertEqual((report.verdict.value, report.score), ("PA", 50.0))
+
+    def test_broken_checker_is_a_judge_error(self):
+        for body in ("abort();", "for(;;);", "return 3;"):
+            with self.subTest(body=body):
+                self.assertEqual(self.check(body).verdict.value, "IE")
+        self.assertEqual(self.check("not c++").verdict.value, "IE")
+
+    def test_contained(self):
+        with tempfile.NamedTemporaryFile("w", dir="/var/tmp") as secret:
+            secret.write("secret")
+            secret.flush()
+            body = ("bool bad = ifstream(\"%s\").good() || ifstream(\"/etc/passwd\").good();\n"
+                    "for (string d : {\"/box\",\"/tmp\",\"/var/tmp\",\"/dev/shm\",\"/io\"})\n"
+                    "  if (ofstream(d + \"/note\").good()) bad = true;\n"
+                    "return bad ? 1 : 0;" % secret.name)
+            self.assertEqual(self.check(body).verdict.value, "AC")
 
 
 class BackendSelectionTests(unittest.TestCase):

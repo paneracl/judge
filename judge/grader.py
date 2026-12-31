@@ -14,12 +14,19 @@ safest place to withhold hidden-test detail is before it leaves the worker.
 from __future__ import annotations
 
 import json
+import os
+import tempfile
 from dataclasses import dataclass, field, asdict
 from enum import Enum
 from pathlib import Path
 
 from . import checkers, languages
 from .sandbox import RunLimits, RunStatus, Sandbox, open_sandbox
+
+
+# A custom checker runs in a sandbox of its own, never in the submission's.
+# Its box id is the worker's plus this, so keep worker ids below 50.
+CHECKER_BOX_STEP = 50
 
 
 class Verdict(str, Enum):
@@ -181,12 +188,14 @@ def judge(problem: Problem, source: str, language_key: str, *,
     report.max_score = sum(float(s["points"]) for s in problem.subtasks)
 
     sandbox: Sandbox = sandbox_factory(box_id)
+    checker_box: Sandbox | None = None
     try:
         sandbox.write(lang.source_name, source)
 
         compile_argv = lang.compile_argv()
         if compile_argv:
-            compiled = sandbox.run(compile_argv, problem.limits_for(lang, compiling=True))
+            compiled = sandbox.run(compile_argv, problem.limits_for(lang, compiling=True),
+                                   writable=True)
             if not compiled.ok:
                 report.verdict = Verdict.COMPILE_ERROR
                 detail = compiled.stderr_text
@@ -196,14 +205,16 @@ def judge(problem: Problem, source: str, language_key: str, *,
                 return report
             report.compile_output = _trim(compiled.stderr_text)  # warnings, if any
 
-        checker_binary = _prepare_checker(problem)
+        if problem.checker_spec.get("type") == "custom":
+            checker_box = sandbox_factory(box_id + CHECKER_BOX_STEP)
+            _prepare_checker(problem, checker_box)
         limits = problem.limits_for(lang)
         stop_early = feedback is Feedback.FIRST_FAIL
 
         aborted = False
         for spec in problem.subtasks:
             outcome = _run_subtask(problem, sandbox, lang, spec, limits,
-                                   checker_binary, skip=aborted)
+                                   checker_box, skip=aborted)
             report.subtasks.append(outcome)
             report.score += outcome.awarded
             for test in outcome.tests:
@@ -222,9 +233,11 @@ def judge(problem: Problem, source: str, language_key: str, *,
         return report
     finally:
         sandbox.close()
+        if checker_box is not None:
+            checker_box.close()
 
 
-def _run_subtask(problem, sandbox, lang, spec, limits, checker_binary, *, skip):
+def _run_subtask(problem, sandbox, lang, spec, limits, checker_box, *, skip):
     outcome = SubtaskOutcome(index=int(spec["index"]), points=float(spec["points"]))
     if skip:
         outcome.verdict = Verdict.SKIPPED
@@ -248,7 +261,7 @@ def _run_subtask(problem, sandbox, lang, spec, limits, checker_binary, *, skip):
             try:
                 result = checkers.run_checker(problem.checker_spec, input_path,
                                               run.stdout_path, answer_path,
-                                              checker_binary)
+                                              checker_box)
                 test.score = result.score
                 test.message = result.message
                 if result.accepted:
@@ -347,23 +360,34 @@ def _runtime_hint(run) -> str:
     return ""
 
 
-def _prepare_checker(problem: Problem) -> Path | None:
-    """Compile a custom checker once and cache the binary next to its source."""
-    if problem.checker_spec.get("type") != "custom":
-        return None
+def _prepare_checker(problem: Problem, box: Sandbox) -> None:
+    """Put a compiled custom checker into its box, ready to run.
+
+    The compile happens in the sandbox too. The binary is cached next to its
+    source, and swapped in atomically because two workers may compile the same
+    checker at the same moment.
+    """
     source = problem.root / problem.checker_spec.get("source", "checker/checker.cpp")
     binary = source.with_suffix("")
-    if binary.exists() and binary.stat().st_mtime >= source.stat().st_mtime:
-        return binary
-    import subprocess
-    proc = subprocess.run(
-        ["/usr/bin/g++", "-std=gnu++17", "-O2", "-w", "-I", str(source.parent),
-         "-o", str(binary), str(source)],
-        capture_output=True, text=True,
-    )
-    if proc.returncode != 0:
-        raise RuntimeError(f"checker did not compile: {proc.stderr[:500]}")
-    return binary
+    if not (binary.exists() and binary.stat().st_mtime >= source.stat().st_mtime):
+        for path in source.parent.iterdir():      # testlib.h and friends
+            if path.is_file() and path != binary:
+                box.put(path)
+        compiled = box.run(
+            ["/usr/bin/g++", "-std=gnu++17", "-O2", "-w", "-I", ".",
+             "-o", checkers.CHECKER_NAME, source.name],
+            RunLimits(cpu_time=60.0, wall_time=120.0, memory_mb=1024,
+                      max_processes=64, max_output_mb=64),
+            writable=True)
+        if not compiled.ok:
+            raise RuntimeError(f"checker did not compile: {compiled.stderr_text[:500]}")
+        built, _ = box.capture(checkers.CHECKER_NAME, 64 * 1024 * 1024)
+        fd, tmp = tempfile.mkstemp(dir=source.parent, prefix=".checker-")
+        with os.fdopen(fd, "wb") as fh:
+            fh.write(built.read_bytes())
+        os.chmod(tmp, 0o755)
+        os.replace(tmp, binary)
+    box.put(binary, checkers.CHECKER_NAME).chmod(0o755)
 
 
 def _trim(text: str, limit: int = 4000) -> str:
@@ -438,7 +462,8 @@ def run_once(problem: Problem, source: str, language_key: str, stdin_text: str, 
 
         compile_argv = lang.compile_argv()
         if compile_argv:
-            compiled = sandbox.run(compile_argv, problem.limits_for(lang, compiling=True))
+            compiled = sandbox.run(compile_argv, problem.limits_for(lang, compiling=True),
+                                   writable=True)
             if not compiled.ok:
                 detail = compiled.stderr_text
                 if compiled.status is RunStatus.TIMED_OUT:

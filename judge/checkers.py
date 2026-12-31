@@ -10,7 +10,8 @@ Output checkers.
                  checker <input> <contestant_output> <answer>
              exit 0 = accepted, 1 = wrong answer, 2 = presentation error,
              3 = checker failure. A partial score may be written to stderr as
-             a bare float in [0,1] (testlib's quitp convention).
+             a bare float in [0,1] (testlib's quitp convention). It runs in
+             a sandbox of its own and can write only to stdout and stderr.
 
 Every checker returns a CheckResult with a score in [0,1], so partial-credit
 tasks and all-or-nothing tasks share one code path.
@@ -19,9 +20,13 @@ tasks and all-or-nothing tasks share one code path.
 from __future__ import annotations
 
 import math
-import subprocess
 from dataclasses import dataclass
 from pathlib import Path
+
+from .sandbox import RunLimits, RunStatus, Sandbox
+
+# Name of the compiled checker inside its box.
+CHECKER_NAME = "oj-checker"
 
 
 @dataclass
@@ -84,18 +89,25 @@ def check_float(_input: Path, output: Path, answer: Path,
 
 
 def check_custom(input_path: Path, output: Path, answer: Path,
-                 checker_binary: Path | None = None,
+                 checker_box: Sandbox | None = None,
                  timeout: float = 10.0, **_) -> CheckResult:
-    if checker_binary is None or not Path(checker_binary).exists():
-        return CheckResult(0.0, "checker binary missing")
-    proc = subprocess.run(
-        [str(checker_binary), str(input_path), str(output), str(answer)],
-        capture_output=True, text=True, timeout=timeout,
-    )
-    stderr = (proc.stderr or "").strip()
-    if proc.returncode == 0:
+    """Run the checker inside its own sandbox.
+
+    It reads whatever a student printed, so a bug in it is reachable by any
+    submission. In the box it sees three files and nothing else of the host.
+    """
+    if checker_box is None:
+        raise RuntimeError("custom checker needs a sandbox")
+    checker_box.put(input_path, "input.txt")
+    checker_box.put(output, "output.txt")
+    checker_box.put(answer, "answer.txt")
+    run = checker_box.run(
+        [f"./{CHECKER_NAME}", "input.txt", "output.txt", "answer.txt"],
+        RunLimits(cpu_time=float(timeout), memory_mb=1024, max_output_mb=16))
+    stderr = run.stderr_text.strip()
+    if run.ok:
         return CheckResult(1.0, stderr[:500])
-    if proc.returncode in (1, 2):
+    if run.status is RunStatus.NONZERO_EXIT and run.exit_code in (1, 2):
         # testlib quitp writes a bare fraction to stderr for partial credit
         first = stderr.split()[0] if stderr else ""
         try:
@@ -105,7 +117,8 @@ def check_custom(input_path: Path, output: Path, answer: Path,
         except ValueError:
             pass
         return CheckResult(0.0, stderr[:500] or "wrong answer")
-    raise RuntimeError(f"checker failed (exit {proc.returncode}): {stderr[:500]}")
+    raise RuntimeError(f"checker failed ({run.status.value}, exit {run.exit_code}, "
+                       f"signal {run.signal}): {stderr[:500]}")
 
 
 CHECKERS = {
@@ -117,10 +130,10 @@ CHECKERS = {
 
 
 def run_checker(spec: dict, input_path: Path, output: Path, answer: Path,
-                checker_binary: Path | None = None) -> CheckResult:
+                checker_box: Sandbox | None = None) -> CheckResult:
     kind = spec.get("type", "token")
     if kind not in CHECKERS:
         raise ValueError(f"unknown checker type {kind!r}")
     options = {k: v for k, v in spec.items() if k != "type"}
     return CHECKERS[kind](input_path, output, answer,
-                          checker_binary=checker_binary, **options)
+                          checker_box=checker_box, **options)

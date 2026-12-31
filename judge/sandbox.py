@@ -79,7 +79,7 @@ class Sandbox:
     # what stops a program from swapping output.txt for a link to, say,
     # /etc/oj/oj.env. We do not rely on that alone: every host-side write
     # unlinks first and creates with O_EXCL|O_NOFOLLOW, and every host-side
-    # read goes through _capture(), which only ever reads a plain file. A
+    # read goes through capture(), which only ever reads a plain file. A
     # missing or odd output file then reads as empty output -- Wrong Answer --
     # instead of crashing the checker into a Judge Error.
 
@@ -99,8 +99,11 @@ class Sandbox:
             fh.write(data)
         return dst
 
-    def _capture(self, name: str, limit_bytes: int) -> tuple[Path, int]:
-        """Copy a box file the program wrote into a host-private directory.
+    def capture(self, name: str, limit_bytes: int,
+                base: Path | None = None) -> tuple[Path, int]:
+        """Copy a file the program wrote into a host-private directory.
+
+        `base` is the directory to read from; the box by default.
 
         Returns (private path, size of the original). Anything that is not a
         regular file -- symlink, FIFO, device, directory -- is treated as empty.
@@ -111,7 +114,7 @@ class Sandbox:
         size = 0
         with open(dst, "wb") as out:
             try:
-                fd = os.open(self.box_dir / name,
+                fd = os.open((base or self.box_dir) / name,
                              os.O_RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK)
             except OSError:
                 return dst, 0
@@ -132,7 +135,14 @@ class Sandbox:
 
     def run(self, argv: list[str], limits: RunLimits, *,
             stdin: str | None = None, stdout: str = "stdout.txt",
-            env: dict[str, str] | None = None) -> RunResult:
+            env: dict[str, str] | None = None,
+            writable: bool = False) -> RunResult:
+        """Run argv in the box.
+
+        writable=False (the default, and what every submission and checker
+        gets): the program can write to stdout and stderr and nowhere else.
+        writable=True is for compilers, which must create files.
+        """
         raise NotImplementedError
 
     def close(self) -> None:
@@ -182,6 +192,21 @@ class IsolateSandbox(Sandbox):
             raise RuntimeError(f"isolate --init failed for box {box_id}: "
                                f"{(out.stderr or out.stdout).strip()[:500]}")
         self.box_dir = Path(out.stdout.strip()) / "box"
+        # stdout and stderr go here, not into the box, so that the box itself
+        # can be read-only while a submission runs. The parent directory is
+        # 0700, so no other user on the host can reach it.
+        self._io_parent = Path(tempfile.mkdtemp(prefix="oj-io-"))
+        self._io_dir = self._io_parent / "io"
+        self._io_dir.mkdir()
+        self._io_dir.chmod(0o755)
+
+    def _fresh_stream(self, name: str) -> None:
+        """Create an empty stream file the sandbox user can write but, since
+        it does not own the directory, cannot replace, rename or add to."""
+        path = self._io_dir / name
+        path.unlink(missing_ok=True)
+        path.touch()
+        path.chmod(0o666)
 
     @staticmethod
     def _detect_version(binary: str) -> int:
@@ -197,7 +222,10 @@ class IsolateSandbox(Sandbox):
                 return int(head)
         return 1
 
-    def run(self, argv, limits, *, stdin=None, stdout="stdout.txt", env=None):
+    def run(self, argv, limits, *, stdin=None, stdout="stdout.txt", env=None,
+            writable=False):
+        self._fresh_stream(stdout)
+        self._fresh_stream("stderr.txt")
         meta_fd, meta_path = tempfile.mkstemp(prefix="isolate-meta-")
         os.close(meta_fd)
 
@@ -210,9 +238,22 @@ class IsolateSandbox(Sandbox):
             "--extra-time=0.5",
             f"--processes={limits.max_processes}",
             f"--fsize={limits.max_output_mb * 1024}",
-            "--stderr=stderr.txt",
-            f"--stdout={stdout}",
+            "--stderr=/io/stderr.txt",
+            f"--stdout=/io/{stdout}",
+            f"--dir=io={self._io_dir}:rw:noexec",
+            # Bind /dev without its submounts. By default isolate also passes
+            # through the host's own /dev/shm and /dev/mqueue, which are
+            # world-writable, shared by every box and never cleaned: a file
+            # left there reaches the next test and the next student.
+            "--dir=dev=/dev:dev:norec",
+            # Newer isolate mounts a private /dev/shm per run; drop that too.
+            "--dir=dev/shm=",
         ]
+        if not writable:
+            # Read-only box and no /tmp. Otherwise a program can leave notes
+            # for its own later tests, or fill the disk: --fsize limits each
+            # file, not how many there are.
+            cmd += [f"--dir=box={self.box_dir}", "--dir=tmp="]
         cmd.append(f"--cg-mem={mem_kb}" if self.cg else f"--mem={mem_kb}")
         if limits.stack_mb is not None:
             cmd.append(f"--stack={limits.stack_mb * 1024}")
@@ -242,8 +283,8 @@ class IsolateSandbox(Sandbox):
                     "message": (proc.stderr or "isolate failed").strip()[:500]}
 
         output_cap = limits.max_output_mb * 1024 * 1024
-        stdout_path, stdout_size = self._capture(stdout, output_cap)
-        err_path, _ = self._capture("stderr.txt", 8000)
+        stdout_path, stdout_size = self.capture(stdout, output_cap, self._io_dir)
+        err_path, _ = self.capture("stderr.txt", 8000, self._io_dir)
         stderr_text = err_path.read_text(errors="replace")
 
         result = RunResult(
@@ -295,6 +336,7 @@ class IsolateSandbox(Sandbox):
     def close(self):
         subprocess.run([self.binary, *self.cg, f"--box-id={self.box_id}", "--cleanup"],
                        capture_output=True)
+        shutil.rmtree(self._io_parent, ignore_errors=True)
         self._close_private()
 
 
@@ -319,7 +361,9 @@ class RlimitSandbox(Sandbox):
         self._tmp = tempfile.mkdtemp(prefix=f"devbox-{box_id}-")
         self.box_dir = Path(self._tmp)
 
-    def run(self, argv, limits, *, stdin=None, stdout="stdout.txt", env=None):
+    def run(self, argv, limits, *, stdin=None, stdout="stdout.txt", env=None,
+            writable=False):
+        # `writable` is accepted but not enforced: this backend isolates nothing.
         import resource
 
         mem_bytes = limits.memory_mb * 1024 * 1024
@@ -367,7 +411,7 @@ class RlimitSandbox(Sandbox):
         peak_kb = max(usage_after.ru_maxrss, 0)
 
         output_cap = limits.max_output_mb * 1024 * 1024
-        out_path, out_size = self._capture(stdout, output_cap)
+        out_path, out_size = self.capture(stdout, output_cap)
 
         result = RunResult(
             status=RunStatus.OK,
