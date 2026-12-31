@@ -627,3 +627,179 @@ class TagLanguageTests(TestCase):
         self.assertIn(">Loops<", self.client.get("/").content.decode())
         self.client.post("/i18n/setlang/", {"language": "el", "next": "/"})
         self.assertIn(">Δομές επανάληψης<", self.client.get("/").content.decode())
+
+
+class EditAgainTests(TestCase):
+    """Opening an earlier submission in the editor, and never losing code."""
+
+    CODE = "int main(){ return 42; } // <mine>"
+
+    def setUp(self):
+        self.problem = Problem.objects.create(code="again", title="Again", is_public=True)
+        self.other = Problem.objects.create(code="other", title="Other", is_public=True)
+        self.user = User.objects.create_user("stu", password="pw-12345678")
+        self.submission = self.make(self.user)
+        self.client.force_login(self.user)
+
+    def make(self, user, **kw):
+        fields = {"problem": self.problem, "language": "py3", "source": self.CODE,
+                  "status": Submission.Status.DONE, "verdict": "PA",
+                  "score": 37.25, "max_score": 100}
+        fields.update(kw)
+        return Submission.objects.create(user=user, **fields)
+
+    def make_contest(self, slug="c", hours=(-1, 1), **kw):
+        now = timezone.now()
+        contest = Contest.objects.create(
+            name=slug, slug=slug, is_listed=True,
+            start_time=now + timedelta(hours=hours[0]),
+            end_time=now + timedelta(hours=hours[1]), **kw)
+        ContestProblem.objects.create(contest=contest, problem=self.problem, label="A")
+        Participation.objects.create(contest=contest, user=self.user)
+        return contest
+
+    def editor(self, url):
+        response = self.client.get(url)
+        self.assertEqual(response.status_code, 200)
+        return response.context["form"]
+
+    def test_result_page_leads_back_to_the_editor(self):
+        page = self.client.get(self.submission.get_absolute_url())
+        url = f"/problems/again/?from={self.submission.pk}#submit"
+        self.assertContains(page, f'href="{url}"')
+        form = self.editor(url)
+        self.assertEqual(form["source"].value(), self.CODE)
+        self.assertEqual(form["language"].value(), "py3")
+
+    def test_only_own_code_for_this_problem_loads(self):
+        theirs = self.make(User.objects.create_user("rival"), source="SECRET")
+        elsewhere = self.make(self.user, problem=self.other, source="ELSEWHERE")
+        for value in (theirs.pk, elsewhere.pk, 999999, "abc", "", "9" * 40, "-1", "²"):
+            with self.subTest(value=value):
+                self.assertFalse(self.editor(f"/problems/again/?from={value}")["source"].value())
+        self.client.logout()
+        page = self.client.get(f"/problems/again/?from={self.submission.pk}")
+        self.assertNotContains(page, "return 42")
+
+    def test_contest_code_goes_back_to_the_contest(self):
+        contest = self.make_contest()
+        self.problem.is_public = False
+        self.problem.save()
+        submission = self.make(self.user, contest=contest)
+        url = submission.edit_url_for(self.user)
+        self.assertEqual(url, f"/contests/c/A/?from={submission.pk}#submit")
+        self.assertEqual(self.editor(url)["source"].value(), self.CODE)
+
+    def test_no_edit_link_when_nothing_accepts_it(self):
+        contest = self.make_contest(hours=(-3, -1), practice_after_end=False)
+        self.problem.is_public = False
+        self.problem.save()
+        submission = self.make(self.user, contest=contest)
+        self.assertIsNone(submission.edit_url_for(self.user))
+        self.assertNotContains(self.client.get(submission.get_absolute_url()), "?from=")
+
+    def test_refused_submission_keeps_code_and_statement(self):
+        from core.models import Statement
+        Statement.objects.create(problem=self.problem, language="en", body="STATEMENT")
+        self.make_contest()
+        for url in ("/problems/again/submit/", "/contests/c/A/submit/"):
+            with self.subTest(url=url, why="cooldown"), \
+                    self.settings(SUBMIT_COOLDOWN_SECONDS=60):
+                page = self.client.post(url, {"language": "py3", "source": "KEEP ME"})
+                self.assertContains(page, "KEEP ME")
+                self.assertContains(page, "STATEMENT")
+            with self.subTest(url=url, why="too large"), self.settings(MAX_SOURCE_BYTES=5):
+                page = self.client.post(url, {"language": "py3", "source": "KEEP ME"})
+                self.assertContains(page, "KEEP ME")
+                self.assertContains(page, "STATEMENT")
+        self.assertEqual(Submission.objects.count(), 1)
+
+    def test_links_on_a_refused_page_still_work(self):
+        page = self.client.get("/problems/again/submit/?lang=el&from=1")
+        self.assertRedirects(page, "/problems/again/?lang=el&from=1")
+        self.assertRedirects(self.client.get("/problems/again/submit/"), "/problems/again/")
+
+    def test_verdict_only_contest_hides_scores_until_the_end(self):
+        contest = self.make_contest(feedback="minimal")
+        Submission.objects.all().delete()
+        submission = self.make(self.user, contest=contest)
+        pages = [submission.get_absolute_url(), "/submissions/", "/contests/c/",
+                 "/contests/c/A/", "/problems/again/", "/",
+                 f"/submissions/{submission.pk}/status/"]
+        for url in pages:
+            with self.subTest(url=url):
+                self.assertNotContains(self.client.get(url), "37.25")
+        Contest.objects.update(end_time=timezone.now() - timedelta(minutes=1))
+        self.assertContains(self.client.get(submission.get_absolute_url()), "37.25")
+
+
+class FormulaEscapingTests(TestCase):
+
+    def test_formula_is_text_not_markup(self):
+        from core.rendering import render_statement
+        self.assertIn("$a&lt;b$", render_statement("if $a<b$ then"))
+        self.assertIn("$a&lt;b$", render_statement("<p>$a&lt;b$</p>", "html"))
+        self.assertNotIn("<img", render_statement("$<img src=x onerror=alert(1)>$"))
+
+
+class CheckerTests(TestCase):
+    """The streaming checkers agree with the plain definition."""
+
+    def check(self, kind, got, want, **options):
+        import tempfile
+        from pathlib import Path
+        from judge import checkers
+        with tempfile.TemporaryDirectory() as tmp:
+            out, ans = Path(tmp, "out"), Path(tmp, "ans")
+            out.write_bytes(got.encode())
+            ans.write_bytes(want.encode())
+            return checkers.run_checker({"type": kind, **options}, ans, out, ans)
+
+    def test_token(self):
+        from unittest import mock
+        cases = [("1 2 3", "1 2 3\n", 1), ("1\r\n2\n\n3  ", "1 2 3", 1), ("", "", 1),
+                 ("", "1", 0), ("1 2", "1 2 3", 0), ("1 2 3 4", "1 2 3", 0),
+                 ("1 9 3", "1 2 3", 0), ("12 3", "1 23", 0), ("γειά σου", "γειά σου", 1)]
+        for chunk in (1, 2, 3, 1 << 20):            # token split across reads
+            with mock.patch("judge.checkers._CHUNK", chunk):
+                for got, want, score in cases:
+                    with self.subTest(got=got, want=want, chunk=chunk):
+                        self.assertEqual(self.check("token", got, want).score, score)
+
+    def test_exact(self):
+        for got, want, score in [("a b\n", "a b", 1), ("a b \r\nc\n\n\n", "a b\nc", 1),
+                                 ("a  b", "a b", 0), ("a\n\nb", "a\nb", 0),
+                                 ("a\n\nb\n", "a\n\nb", 1), ("a", "a\nb", 0), ("\n\n", "", 1)]:
+            with self.subTest(got=got, want=want):
+                self.assertEqual(self.check("exact", got, want).score, score)
+
+    def test_float(self):
+        for got, want, score in [("0.3333333", "0.33333333", 1), ("1.1", "1.2", 0),
+                                 ("nan", "1", 0), ("x", "1", 0), ("1000000.5", "1000000.4", 1),
+                                 ("1 2", "1", 0)]:
+            with self.subTest(got=got, want=want):
+                self.assertEqual(self.check("float", got, want).score, score)
+
+    def test_message_is_short_even_for_a_huge_token(self):
+        self.assertLess(len(self.check("token", "7" * 100000, "1").message), 200)
+
+
+class BundledProblemTests(TestCase):
+    """Every problem shipped in the repository imports without a warning."""
+
+    def test_import(self):
+        import tempfile
+        from pathlib import Path
+        from django.conf import settings
+        from core.packages import import_package
+        folders = sorted(p.parent for p in (settings.REPO_ROOT / "problems").glob("*/problem.json")
+                         if (p.parent / "statement.el.md").exists())
+        self.assertGreaterEqual(len(folders), 4)
+        with tempfile.TemporaryDirectory() as tmp, self.settings(PROBLEM_ROOT=Path(tmp)):
+            for folder in folders:
+                with self.subTest(problem=folder.name):
+                    problem, warnings, _ = import_package(folder)
+                    self.assertEqual(warnings, [])
+                    self.assertEqual(problem.max_score, 100)
+                    self.assertEqual(problem.tags.count(), 1)
+                    self.assertEqual(problem.statements.count(), 2)

@@ -145,7 +145,7 @@ and Michanicos too, because they share the daemon.
 
 ```bash
 sudo crontab -e
-# 15 3 * * * /srv/oj/app/deploy/backup.sh >> /var/log/oj-backup.log 2>&1
+# 15 3 * * 0 /bin/bash /srv/oj/app/deploy/backup.sh >> /var/log/oj-backup.log 2>&1
 ```
 
 The database holds accounts and submissions; `/srv/oj/problems` holds test

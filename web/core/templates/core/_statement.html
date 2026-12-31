@@ -6,7 +6,7 @@ since contest and public problems have different (access-controlled) paths.
 {% if all_statements|length > 1 %}
 <p class="langbar">
   {% for s in all_statements %}
-    <a href="?lang={{ s.language }}"
+    <a href="?lang={{ s.language }}{% if editing %}&amp;from={{ editing.id }}{% endif %}"
        class="{% if s.language == statement.language %}on{% endif %}">{{ s.get_language_display }}</a>
   {% endfor %}
 </p>

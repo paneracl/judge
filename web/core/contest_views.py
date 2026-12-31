@@ -7,6 +7,7 @@ from django.contrib import messages
 from django.contrib.auth.decorators import login_required
 from django.http import Http404, JsonResponse
 from django.shortcuts import get_object_or_404, redirect, render
+from django.urls import reverse
 from django.utils import timezone
 from django.utils.translation import gettext as _
 
@@ -14,10 +15,10 @@ from . import scoreboard as scoreboard_module
 from . import statements as statements_module
 import json
 
-from .forms import LANGUAGE_TEMPLATES, SubmitForm
+from .forms import LANGUAGE_TEMPLATES, SubmitForm, submit_form_for
 from .judging import enqueue
 from .models import Contest, ContestProblem, Participation, Submission
-from .views import _sample_input_for
+from .views import _sample_input_for, with_score_visibility
 
 
 def _get_contest(slug, user) -> Contest:
@@ -67,7 +68,9 @@ def contest_detail(request, slug):
                         .select_related("problem"))
 
     best: dict[int, float] = {}
-    if request.user.is_authenticated and problems:
+    # A "verdict only" contest keeps scores back until it says otherwise.
+    scores_shown = contest.detail_level_for(request.user) != Contest.Feedback.MINIMAL
+    if request.user.is_authenticated and problems and scores_shown:
         for submission in Submission.objects.filter(
                 contest=contest, user=request.user,
                 status=Submission.Status.DONE):
@@ -112,18 +115,27 @@ def contest_problem(request, slug, label):
     if not contest.can_see_problems(request.user):
         return render(request, "core/contest_sealed.html", {"contest": contest})
 
+    form, editing = submit_form_for(request, contest_problem.problem)
+    return _contest_problem_page(request, contest, contest_problem, form, editing)
+
+
+def _contest_problem_page(request, contest, contest_problem, form, editing=None):
+    """The contest problem page around a given form, so that a refused
+    submission comes back with the student's code still in the editor."""
     recent = []
     if request.user.is_authenticated:
-        recent = Submission.objects.filter(
-            contest=contest, user=request.user,
-            problem=contest_problem.problem)[:10]
+        recent = with_score_visibility(
+            Submission.objects.filter(
+                contest=contest, user=request.user, problem=contest_problem.problem)
+            .select_related("contest")[:10], request.user)
 
     statement, all_statements = statements_module.pick(contest_problem.problem, request)
     return render(request, "core/contest_problem.html", {
         "contest": contest,
         "cp": contest_problem,
         "problem": contest_problem.problem,
-        "form": SubmitForm(),
+        "form": form,
+        "editing": editing,
         "recent": recent,
         "can_submit": contest.can_submit(request.user),
         "statement": statement,
@@ -158,7 +170,8 @@ def contest_submit(request, slug, label):
         contest=contest, label=label.upper())
 
     if request.method != "POST":
-        return redirect("contest_problem", slug=contest.slug, label=contest_problem.label)
+        page = reverse("contest_problem", args=[contest.slug, contest_problem.label])
+        return redirect(f"{page}?{request.GET.urlencode()}".rstrip("?"))
 
     if not contest.can_submit(request.user):
         if not contest.has_started:
@@ -171,24 +184,14 @@ def contest_submit(request, slug, label):
 
     form = SubmitForm(request.POST, request.FILES)
     if not form.is_valid():
-        return render(request, "core/contest_problem.html", {
-            "contest": contest, "cp": contest_problem,
-            "problem": contest_problem.problem, "form": form,
-            "recent": Submission.objects.filter(
-                contest=contest, user=request.user,
-                problem=contest_problem.problem)[:10],
-            "can_submit": True,
-            "language_templates_json": json.dumps(LANGUAGE_TEMPLATES),
-            "sample_input": _sample_input_for(contest_problem.problem),
-        })
+        return _contest_problem_page(request, contest, contest_problem, form)
 
     cooldown = settings.SUBMIT_COOLDOWN_SECONDS
     if cooldown and not request.user.is_staff:
         since = timezone.now() - timedelta(seconds=cooldown)
         if Submission.objects.filter(user=request.user, created_at__gte=since).exists():
             messages.error(request, _("Please wait %(n)d seconds between submissions.") % {"n": cooldown})
-            return redirect("contest_problem", slug=contest.slug,
-                            label=contest_problem.label)
+            return _contest_problem_page(request, contest, contest_problem, form)
 
     cap = settings.SUBMIT_HOURLY_CAP
     if cap and not request.user.is_staff:
@@ -197,12 +200,11 @@ def contest_submit(request, slug, label):
                                      created_at__gte=hour_ago).count() >= cap:
             messages.error(request,
                            _("You've reached the limit of %(n)d submissions per hour.") % {"n": cap})
-            return redirect("contest_problem", slug=contest.slug,
-                            label=contest_problem.label)
+            return _contest_problem_page(request, contest, contest_problem, form)
 
     if not contest_problem.problem.package_exists:
         messages.error(request, _("This problem has no test data installed."))
-        return redirect("contest_problem", slug=contest.slug, label=contest_problem.label)
+        return _contest_problem_page(request, contest, contest_problem, form)
 
     now = timezone.now()
     submission = Submission.objects.create(

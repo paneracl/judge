@@ -1,0 +1,17 @@
+{
+  "code": "ticket",
+  "title": "Cinema ticket",
+  "tags": [
+    "if-else"
+  ],
+  "time_limit": 1.0,
+  "memory_limit_mb": 256,
+  "checker": {
+    "type": "token"
+  },
+  "subtasks": [
+    {"index": 1, "points": 40, "aggregation": "min", "tests": ["01", "02", "03", "04", "05"]},
+    {"index": 2, "points": 30, "aggregation": "min", "tests": ["06", "07", "08", "09", "10"]},
+    {"index": 3, "points": 30, "aggregation": "min", "tests": ["11", "12", "13", "14", "15"]}
+  ]
+}

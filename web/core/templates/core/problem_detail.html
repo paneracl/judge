@@ -16,9 +16,10 @@
 </div>
 
 {% if user.is_authenticated %}
-<h2>{% translate "Submit" %}</h2>
+<h2 id="submit">{% translate "Submit" %}</h2>
 <form method="post" action="{% url 'submit' problem.code %}" enctype="multipart/form-data" class="card">
   {% csrf_token %}
+  {% if editing %}<p class="msg">{% url 'submission_detail' editing.id as from_url %}{% blocktranslate with id=editing.id %}The editor holds the code of <a href="{{ from_url }}">submission #{{ id }}</a>. Submitting creates a new submission.{% endblocktranslate %}</p>{% endif %}
   {% if form.non_field_errors %}<ul class="errorlist">
     {% for e in form.non_field_errors %}<li>{{ e }}</li>{% endfor %}</ul>{% endif %}
   <label for="{{ form.language.id_for_label }}">{{ form.language.label }}</label>
@@ -48,7 +49,7 @@
 {% if recent %}
 <h2>{% translate "Your recent submissions" %}</h2>
 <table>
-  <thead><tr><th>{% translate "When" %}</th><th>{% translate "Language" %}</th><th>{% translate "Verdict" %}</th><th class="num">{% translate "Score" %}</th></tr></thead>
+  <thead><tr><th>{% translate "When" %}</th><th>{% translate "Language" %}</th><th>{% translate "Verdict" %}</th><th class="num">{% translate "Score" %}</th><th></th></tr></thead>
   <tbody>
   {% for s in recent %}
     <tr>
@@ -56,7 +57,8 @@
       <td class="mono">{{ s.language }}</td>
       <td>{% if s.status == 'done' %}<span class="v v-{{ s.verdict }}">{{ s.verdict }}</span>
           {% else %}<span class="v v-{{ s.status }}">{{ s.get_status_display|upper }}</span>{% endif %}</td>
-      <td class="num">{{ s.score|floatformat:"-2" }}</td>
+      <td class="num">{% if s.show_score and s.status == 'done' %}{{ s.score|floatformat:"-2" }}{% else %}—{% endif %}</td>
+      <td class="num"><a href="?from={{ s.id }}#submit">{% translate "Edit" %}</a></td>
     </tr>
   {% endfor %}
   </tbody>

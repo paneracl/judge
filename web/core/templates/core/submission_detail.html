@@ -1,5 +1,5 @@
 {% extends "core/base.html" %}
-{% load i18n %}
+{% load static i18n %}
 {% block title %}{% blocktranslate with id=submission.id %}Submission {{ id }}{% endblocktranslate %}{% endblock %}
 {% block content %}
 
@@ -19,7 +19,7 @@
     <span class="v v-{{ submission.verdict }}">{{ submission.verdict }}</span>
     <span style="margin-left:.5rem;color:var(--muted)">{{ submission.verdict_label }}</span>
   </p>
-  <p class="total">{{ submission.score|floatformat:"-2" }}<span class="of"> / {{ submission.max_score|floatformat:"-2" }}</span></p>
+  {% if not hide_score %}<p class="total">{{ submission.score|floatformat:"-2" }}<span class="of"> / {{ submission.max_score|floatformat:"-2" }}</span></p>{% endif %}
 
   {% if subtasks %}
     <div class="scorebar">
@@ -50,6 +50,50 @@
   <pre>{{ submission.compile_output }}</pre>
 {% endif %}
 
+<div class="code-head">
+  <h2>{% if submission.user == user %}{% translate "Your code" %}{% else %}{% translate "Source" %}{% endif %}</h2>
+  <span class="code-actions">
+    <button type="button" class="run-btn" id="copy-code" hidden>{% translate "Copy" %}</button>
+    {% if edit_url %}<a class="btn" href="{{ edit_url }}">{% translate "Edit and resubmit" %}</a>{% endif %}
+  </span>
+</div>
+<pre id="source-plain">{{ submission.source }}</pre>
+<textarea id="source-text" hidden readonly>
+{{ submission.source }}</textarea>
+<script src="{% static 'vendor/codemirror/codemirror.bundle.js' %}" defer></script>
+<script>
+/* The code in the same editor as the problem page, with highlighting and the
+   line numbers compiler errors refer to, but read-only. Without JavaScript
+   the plain <pre> above stays. */
+document.addEventListener("DOMContentLoaded", function () {
+  var text = document.getElementById("source-text");
+  var plain = document.getElementById("source-plain");
+  if (window.OJEditor) {
+    var host = document.createElement("div");
+    host.className = "cm-host cm-readonly";
+    plain.parentNode.insertBefore(host, plain);
+    var dark = document.documentElement.getAttribute("data-theme") === "dark";
+    var view = window.OJEditor.mount(host, text, "{{ submission.language|escapejs }}", dark);
+    view.contentDOM.setAttribute("contenteditable", "false");
+    plain.hidden = true;
+    window.addEventListener("oj-theme-change", function (ev) {
+      window.OJEditor.setDark(ev.detail.dark);
+    });
+  }
+  var copy = document.getElementById("copy-code");
+  if (navigator.clipboard) {
+    var label = copy.textContent;
+    copy.hidden = false;
+    copy.addEventListener("click", function () {
+      navigator.clipboard.writeText(text.value).then(function () {
+        copy.textContent = "{% filter escapejs %}{% translate "Copied" %}{% endfilter %}";
+        setTimeout(function () { copy.textContent = label; }, 1500);
+      });
+    });
+  }
+});
+</script>
+
 {% for s in subtasks %}
   <h2>{% translate "Subtask" %} {{ s.index }} — {{ s.awarded|floatformat:"-2" }} / {{ s.points|floatformat:"-2" }}
     <span class="v v-{{ s.verdict }}">{{ s.verdict }}</span></h2>
@@ -71,9 +115,6 @@
     <p class="hint">{% if detail_level == 'subtask' %}{% translate "Per-test detail is hidden while the contest is running." %}{% else %}{% translate "No test detail available." %}{% endif %}</p>
   {% endif %}
 {% endfor %}
-
-<h2>{% translate "Source" %}</h2>
-<pre>{{ submission.source }}</pre>
 
 {% if submission.status != 'done' %}
 <script>

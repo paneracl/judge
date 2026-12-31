@@ -4,6 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>{% block title %}Judge{% endblock %}</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='6' fill='%231f6f6b'/%3E%3Cpath d='M12 8q-5 8 0 16M20 8q5 8 0 16' fill='none' stroke='%23fff' stroke-width='3' stroke-linecap='round'/%3E%3C/svg%3E">
 <script>
 /* Set the theme before the stylesheet paints, so a dark-mode user never sees
    a flash of light UI on load. Saved choice wins; otherwise follow the OS. */
@@ -58,7 +59,10 @@
 }
 *{box-sizing:border-box}
 body{margin:0;background:var(--paper);color:var(--ink);font:16px/1.55 var(--sans);
-     -webkit-text-size-adjust:100%}
+     -webkit-text-size-adjust:100%;
+     /* JetBrains Mono draws /=, != and >= as single symbols. Beginners need to
+        see the characters they actually have to type. */
+     font-variant-ligatures:no-contextual}
 a{color:var(--accent);text-decoration:none}
 a:hover{text-decoration:underline}
 :focus-visible{outline:2px solid var(--accent);outline-offset:2px}
@@ -205,11 +209,20 @@ pre{background:var(--pre-bg,#11202e);color:var(--pre-fg,#e6e9ec);padding:.8rem;b
   margin:.2rem 0}
 .cm-host .cm-editor{max-height:70vh}
 .cm-host .cm-editor.cm-focused{outline:none}
-.cm-host .cm-scroller{font-family:var(--mono);font-size:13.5px;line-height:1.6}
+.cm-host .cm-scroller{font-variant-ligatures:no-contextual;font-family:var(--mono);font-size:13.5px;line-height:1.6}
 .cm-host .cm-content,.cm-host .cm-gutterElement{line-height:1.6}
 /* Light-mode gutter tint so line numbers don't float on bare white. */
 .cm-host .cm-gutters{background:var(--card);border-right:1px solid var(--rule);
   color:var(--muted)}
+
+/* Submitted code on the result page */
+.code-head{display:flex;align-items:flex-end;justify-content:space-between;gap:.75rem;
+  flex-wrap:wrap;margin:2rem 0 .6rem}
+.code-head h2{margin:0}
+.code-actions{display:flex;gap:.6rem;align-items:center}
+.code-actions .btn,.code-actions .run-btn{padding:.45rem .9rem;font-size:.88rem;line-height:1.3}
+.cm-readonly .cm-editor{max-height:26rem}
+[hidden]{display:none!important}
 
 /* Run Code panel */
 .run-panel{margin:1rem 0 0;padding:.9rem;border:1px solid var(--rule);

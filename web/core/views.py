@@ -7,7 +7,7 @@ from django.contrib import messages
 from django.contrib.auth import login
 from django.contrib.auth.decorators import login_required
 from django.core.paginator import Paginator
-from django.db.models import Max
+from django.db.models import Max, Q
 from django.http import Http404, JsonResponse
 from django.shortcuts import get_object_or_404, redirect, render
 from django.urls import reverse
@@ -17,9 +17,9 @@ from django.utils.translation import gettext as _
 from . import statements as statements_module
 import json
 
-from .forms import LANGUAGE_TEMPLATES, RegisterForm, SubmitForm
+from .forms import LANGUAGE_TEMPLATES, RegisterForm, SubmitForm, submit_form_for
 from .judging import enqueue, enqueue_run
-from .models import Problem, RunEvent, RunJob, Submission, Tag
+from .models import Contest, Problem, RunEvent, RunJob, Submission, Tag
 
 from judge import Problem as JudgeProblem, languages
 
@@ -40,6 +40,10 @@ def problem_list(request):
     if request.user.is_authenticated:
         rows = (Submission.objects
                 .filter(user=request.user, status=Submission.Status.DONE)
+                # "Verdict only" contests keep scores back; don't leak them here.
+                .exclude(Q(contest__feedback=Contest.Feedback.MINIMAL)
+                         & (Q(contest__end_time__gt=timezone.now())
+                            | Q(contest__reveal_after_end=False)))
                 .values("problem_id")
                 .annotate(best=Max("score")))
         best = {row["problem_id"]: row["best"] for row in rows}
@@ -57,14 +61,32 @@ def problem_detail(request, code):
     problem = get_object_or_404(Problem, code=code)
     if not problem.is_public and not request.user.is_staff:
         raise Http404
+    form, editing = submit_form_for(request, problem)
+    return _problem_page(request, problem, form, editing)
+
+
+def with_score_visibility(submissions, user) -> list:
+    """Mark which rows may show their score, for tables of submissions."""
+    rows = list(submissions)
+    for row in rows:
+        row.show_score = row.score_visible_to(user)
+    return rows
+
+
+def _problem_page(request, problem, form, editing=None):
+    """The problem page around a given form, so that a refused submission
+    comes back with the student's code still in the editor."""
     recent = []
     if request.user.is_authenticated:
-        recent = problem.submissions.filter(user=request.user)[:10]
+        recent = with_score_visibility(
+            problem.submissions.filter(user=request.user)
+            .select_related("contest")[:10], request.user)
     statement, all_statements = statements_module.pick(problem, request)
     return render(request, "core/problem_detail.html", {
         "problem": problem,
         "recent": recent,
-        "form": SubmitForm(),
+        "form": form,
+        "editing": editing,
         "statement": statement,
         "all_statements": all_statements,
         "language_templates_json": json.dumps(LANGUAGE_TEMPLATES),
@@ -87,15 +109,13 @@ def submit(request, code):
         raise Http404
 
     if request.method != "POST":
-        return redirect(problem)
+        # A refused submission is shown at this address, so links like ?lang=el
+        # on that page land here. Pass them on.
+        return redirect(f"{problem.get_absolute_url()}?{request.GET.urlencode()}".rstrip("?"))
 
     form = SubmitForm(request.POST, request.FILES)
     if not form.is_valid():
-        return render(request, "core/problem_detail.html", {
-            "problem": problem, "form": form,
-            "recent": problem.submissions.filter(user=request.user)[:10],
-            "language_templates_json": json.dumps(LANGUAGE_TEMPLATES),
-        })
+        return _problem_page(request, problem, form)
 
     cooldown = settings.SUBMIT_COOLDOWN_SECONDS
     if cooldown and not request.user.is_staff:
@@ -103,7 +123,7 @@ def submit(request, code):
         if Submission.objects.filter(user=request.user, created_at__gte=since).exists():
             messages.error(request,
                            _("Please wait %(n)d seconds between submissions.") % {"n": cooldown})
-            return redirect(problem)
+            return _problem_page(request, problem, form)
 
     cap = settings.SUBMIT_HOURLY_CAP
     if cap and not request.user.is_staff:
@@ -113,11 +133,11 @@ def submit(request, code):
             messages.error(request,
                            _("You've reached the limit of %(n)d submissions per hour. "
                              "Take a moment, then try again.") % {"n": cap})
-            return redirect(problem)
+            return _problem_page(request, problem, form)
 
     if not problem.package_exists:
         messages.error(request, _("This problem has no test data installed yet."))
-        return redirect(problem)
+        return _problem_page(request, problem, form)
 
     submission = Submission.objects.create(
         user=request.user,
@@ -152,7 +172,6 @@ def submission_detail(request, pk):
     if submission.contest is not None:
         level = submission.contest.detail_level_for(request.user)
 
-    hide_score = False
     for subtask in subtasks:
         tests = list(subtask.test_results.all())
         if level == "full":
@@ -168,13 +187,13 @@ def submission_detail(request, pk):
             subtask.visible_tests = shown
         else:
             subtask.visible_tests = []
-            hide_score = True
 
     return render(request, "core/submission_detail.html", {
         "submission": submission,
         "subtasks": [] if level == "minimal" else subtasks,
         "detail_level": level,
-        "hide_score": hide_score,
+        "hide_score": not submission.score_visible_to(request.user),
+        "edit_url": submission.edit_url_for(request.user),
     })
 
 
@@ -184,10 +203,11 @@ def submission_status(request, pk):
     submission = get_object_or_404(Submission, pk=pk)
     if not submission.visible_to(request.user):
         raise Http404
+    show = submission.score_visible_to(request.user)
     return JsonResponse({
         "status": submission.status,
         "verdict": submission.verdict,
-        "score": submission.score,
+        "score": submission.score if show else None,
         "max_score": submission.max_score,
     })
 
@@ -299,10 +319,11 @@ def run_status(request, pk):
 
 @login_required
 def submission_list(request):
-    queryset = Submission.objects.select_related("problem", "user")
+    queryset = Submission.objects.select_related("problem", "user", "contest")
     if not request.user.is_staff:
         queryset = queryset.filter(user=request.user)
     page = Paginator(queryset, 50).get_page(request.GET.get("page"))
+    page.object_list = with_score_visibility(page.object_list, request.user)
     return render(request, "core/submission_list.html", {"page": page})
 
 

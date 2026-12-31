@@ -618,3 +618,26 @@ msgstr "Εκτελείς πολύ συχνά — περίμενε λίγα δε�
 
 msgid "Welcome. Your account is ready."
 msgstr "Καλώς ήρθες! Ο λογαριασμός σου είναι έτοιμος."
+
+#, python-format
+msgid ""
+"The editor holds the code of <a href=\"%(from_url)s\">submission #%(id)s</"
+"a>. Submitting creates a new submission."
+msgstr ""
+"Ο επεξεργαστής περιέχει τον κώδικα της <a href=\"%(from_url)s\">υποβολής #"
+"%(id)s</a>. Με την υποβολή δημιουργείται νέα υποβολή."
+
+msgid "Edit"
+msgstr "Επεξεργασία"
+
+msgid "Your code"
+msgstr "Ο κώδικάς σου"
+
+msgid "Copy"
+msgstr "Αντιγραφή"
+
+msgid "Copied"
+msgstr "Αντιγράφηκε"
+
+msgid "Edit and resubmit"
+msgstr "Επεξεργασία και νέα υποβολή"

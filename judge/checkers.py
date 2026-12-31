@@ -20,7 +20,9 @@ tasks and all-or-nothing tasks share one code path.
 from __future__ import annotations
 
 import math
+from collections.abc import Iterator
 from dataclasses import dataclass
+from itertools import zip_longest
 from pathlib import Path
 
 from .sandbox import RunLimits, RunStatus, Sandbox
@@ -39,53 +41,94 @@ class CheckResult:
         return self.score >= 1.0 - 1e-9
 
 
-def _tokens(path: Path) -> list[str]:
-    return path.read_text(errors="replace").split()
+# A program may legally print 64 MB, and as a list of short tokens that is
+# gigabytes of Python objects. So the contestant's file is always read as a
+# stream; only the answer file, which the teacher wrote, is held in memory.
+_CHUNK = 1 << 20
 
 
-def _normalise(path: Path) -> str:
-    text = path.read_text(errors="replace").replace("\r\n", "\n").replace("\r", "\n")
-    return "\n".join(line.rstrip() for line in text.split("\n")).rstrip("\n")
+def _tokens(path: Path) -> Iterator[str]:
+    """Whitespace-separated tokens, exactly as str.split() would give them."""
+    carry = ""
+    with path.open(errors="replace") as handle:
+        while chunk := handle.read(_CHUNK):
+            parts = (carry + chunk).split()
+            carry = parts.pop() if parts and not chunk[-1].isspace() else ""
+            yield from parts
+    if carry:
+        yield carry
+
+
+def _lines(path: Path) -> Iterator[str]:
+    """Lines without trailing whitespace; trailing blank lines are dropped."""
+    blanks = 0
+    with path.open(errors="replace") as handle:       # also turns CRLF into LF
+        for line in handle:
+            line = line.rstrip()
+            if not line:
+                blanks += 1
+                continue
+            for _ in range(blanks):
+                yield ""
+            blanks = 0
+            yield line
+
+
+def _short(token: str) -> str:
+    return repr(token if len(token) <= 60 else token[:60] + "…")
+
+
+def _compare_tokens(output: Path, answer: Path, mismatch) -> CheckResult:
+    """Compare token by token. `mismatch(got, want)` returns "" when they agree.
+
+    A wrong number of tokens is reported ahead of a wrong token, since it is
+    usually the better hint.
+    """
+    want = list(_tokens(answer))
+    problem = ""
+    count = 0
+    for token in _tokens(output):
+        if count == len(want):
+            return CheckResult(0.0, f"expected {len(want)} tokens, got more")
+        if not problem:
+            detail = mismatch(token, want[count])
+            if detail:
+                problem = f"token {count + 1}: {detail}"
+        count += 1
+    if count < len(want):
+        return CheckResult(0.0, f"expected {len(want)} tokens, got {count}")
+    return CheckResult(0.0, problem) if problem else CheckResult(1.0)
 
 
 def check_token(_input: Path, output: Path, answer: Path, **_) -> CheckResult:
-    got, want = _tokens(output), _tokens(answer)
-    if got == want:
-        return CheckResult(1.0)
-    if len(got) != len(want):
-        return CheckResult(0.0, f"expected {len(want)} tokens, got {len(got)}")
-    for index, (a, b) in enumerate(zip(got, want)):
-        if a != b:
-            return CheckResult(0.0, f"token {index + 1}: expected {b!r}, got {a!r}")
-    return CheckResult(0.0, "outputs differ")
+    def mismatch(got, want):
+        return "" if got == want else f"expected {_short(want)}, got {_short(got)}"
+    return _compare_tokens(output, answer, mismatch)
 
 
 def check_exact(_input: Path, output: Path, answer: Path, **_) -> CheckResult:
-    if _normalise(output) == _normalise(answer):
-        return CheckResult(1.0)
-    return CheckResult(0.0, "output does not match exactly")
+    for got, want in zip_longest(_lines(output), _lines(answer)):
+        if got != want:
+            return CheckResult(0.0, "output does not match exactly")
+    return CheckResult(1.0)
 
 
 def check_float(_input: Path, output: Path, answer: Path,
                 epsilon: float = 1e-6, **_) -> CheckResult:
-    got, want = _tokens(output), _tokens(answer)
-    if len(got) != len(want):
-        return CheckResult(0.0, f"expected {len(want)} tokens, got {len(got)}")
-    for index, (a, b) in enumerate(zip(got, want)):
-        if a == b:
-            continue
+    def mismatch(got, want):
+        if got == want:
+            return ""
         try:
-            fa, fb = float(a), float(b)
+            fa, fb = float(got), float(want)
         except ValueError:
-            return CheckResult(0.0, f"token {index + 1}: expected {b!r}, got {a!r}")
+            return f"expected {_short(want)}, got {_short(got)}"
         if math.isnan(fa) or math.isinf(fa):
-            return CheckResult(0.0, f"token {index + 1}: not a finite number")
+            return "not a finite number"
         delta = abs(fa - fb)
         if delta > epsilon and delta > epsilon * abs(fb):
-            return CheckResult(
-                0.0, f"token {index + 1}: expected {fb!r}, got {fa!r} (delta {delta:.3g})"
-            )
-    return CheckResult(1.0)
+            return f"expected {fb!r}, got {fa!r} (delta {delta:.3g})"
+        return ""
+    return _compare_tokens(output, answer, mismatch)
 
 
 def check_custom(input_path: Path, output: Path, answer: Path,

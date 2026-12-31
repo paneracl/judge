@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
-# Nightly backup. Add to root's crontab:
-#   15 3 * * * /srv/oj/app/deploy/backup.sh >> /var/log/oj-backup.log 2>&1
+# Weekly backup, Sundays at 03:15. Add to root's crontab:
+#   15 3 * * 0 /bin/bash /srv/oj/app/deploy/backup.sh >> /var/log/oj-backup.log 2>&1
 #
 # Two things need backing up and they fail differently: the database holds
 # submissions and accounts, the problem directory holds test data you may
@@ -8,11 +8,16 @@
 # worse, because it cannot be reconstructed from anything.
 
 set -euo pipefail
+umask 077        # the dump holds every account and submission
 
 DEST="${OJ_BACKUP_DIR:-/srv/oj/backups}"
-KEEP_DAYS="${OJ_BACKUP_KEEP:-30}"
+KEEP_DAYS="${OJ_BACKUP_KEEP:-34}"      # five weekly copies
 STAMP="$(date +%Y%m%d-%H%M%S)"
 mkdir -p "$DEST"
+
+# If anything fails, drop the half-written copies so that they are never
+# mistaken for a good backup.
+trap 'rm -f "$DEST"/*-"$STAMP".*; echo "$(date -Is) BACKUP FAILED" >&2' ERR
 
 # shellcheck disable=SC1091
 set -a; . /etc/oj/oj.env; set +a

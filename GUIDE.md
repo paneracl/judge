@@ -142,7 +142,7 @@ Michanicos too, since they share the daemon.
 
 ```bash
 sudo crontab -e
-# 15 3 * * * /srv/oj/app/deploy/backup.sh >> /var/log/oj-backup.log 2>&1
+# 15 3 * * 0 /bin/bash /srv/oj/app/deploy/backup.sh >> /var/log/oj-backup.log 2>&1
 ```
 
 Test a restore once a term. An untested backup is a hypothesis.

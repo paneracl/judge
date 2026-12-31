@@ -395,6 +395,27 @@ class Submission(models.Model):
     def visible_to(self, user) -> bool:
         return user.is_authenticated and (user == self.user or user.is_staff)
 
+    def score_visible_to(self, user) -> bool:
+        """False while a "verdict only" contest is keeping scores back."""
+        return (self.contest is None
+                or self.contest.detail_level_for(user) != Contest.Feedback.MINIMAL)
+
+    def edit_url_for(self, user) -> str | None:
+        """Where this code can be opened in the editor and sent again.
+
+        A contest submission goes back to the contest while that still takes
+        submissions, otherwise to the problem's own page if that is open.
+        None when there is nowhere left to submit.
+        """
+        page = None
+        if self.contest is not None and self.contest.can_submit(user):
+            entry = self.contest.contest_problems.filter(problem=self.problem).first()
+            if entry is not None:
+                page = reverse("contest_problem", args=[self.contest.slug, entry.label])
+        if page is None and (self.problem.is_public or user.is_staff):
+            page = self.problem.get_absolute_url()
+        return f"{page}?from={self.pk}#submit" if page else None
+
 
 class SubmissionSubtask(models.Model):
     submission = models.ForeignKey(Submission, on_delete=models.CASCADE,

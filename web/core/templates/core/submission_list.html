@@ -15,11 +15,11 @@
       <td class="mono"><a href="{{ s.get_absolute_url }}">{{ s.id }}</a></td>
       <td>{{ s.created_at|date:"j M H:i" }}</td>
       {% if user.is_staff %}<td>{{ s.user.username }}</td>{% endif %}
-      <td class="mono">{{ s.problem.code }}</td>
+      <td class="mono"><a href="{{ s.get_absolute_url }}">{{ s.problem.code }}</a></td>
       <td class="mono hide-sm">{{ s.language }}</td>
       <td>{% if s.status == 'done' %}<span class="v v-{{ s.verdict }}">{{ s.verdict }}</span>
           {% else %}<span class="v v-{{ s.status }}">{{ s.get_status_display|upper }}</span>{% endif %}</td>
-      <td class="num">{{ s.score|floatformat:"-2" }}</td>
+      <td class="num">{% if s.show_score and s.status == 'done' %}{{ s.score|floatformat:"-2" }}{% else %}—{% endif %}</td>
     </tr>
   {% empty %}
     <tr><td colspan="7" class="empty">{% translate "Nothing submitted yet." %}</td></tr>

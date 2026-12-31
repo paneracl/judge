@@ -20,6 +20,7 @@ Two things need care:
 
 from __future__ import annotations
 
+import html as html_module
 import re
 
 import bleach
@@ -74,7 +75,12 @@ def _protect_math(text: str) -> tuple[str, list[str]]:
 
 def _restore_math(html: str, stash: list[str]) -> str:
     for index, snippet in enumerate(stash):
-        html = html.replace(_PLACEHOLDER.format(index), snippet)
+        # Formulas skip the sanitiser, so they go back in as text: `$a<b$` must
+        # not open a <b> tag, and `$<img onerror=...>$` must not run. KaTeX
+        # reads the text, so it sees the formula as written. Unescape first,
+        # because HTML statements may already say &lt;.
+        safe = html_module.escape(html_module.unescape(snippet), quote=False)
+        html = html.replace(_PLACEHOLDER.format(index), safe)
     return html
 
 

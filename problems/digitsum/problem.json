@@ -1,0 +1,17 @@
+{
+  "code": "digitsum",
+  "title": "Sum of digits",
+  "tags": [
+    "loops"
+  ],
+  "time_limit": 1.0,
+  "memory_limit_mb": 256,
+  "checker": {
+    "type": "token"
+  },
+  "subtasks": [
+    {"index": 1, "points": 30, "aggregation": "min", "tests": ["01", "02", "03", "04"]},
+    {"index": 2, "points": 30, "aggregation": "min", "tests": ["05", "06", "07", "08", "09"]},
+    {"index": 3, "points": 40, "aggregation": "min", "tests": ["10", "11", "12", "13", "14"]}
+  ]
+}

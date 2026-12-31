@@ -1,5 +1,7 @@
 from __future__ import annotations
 
+import re
+
 from django import forms
 from django.conf import settings
 from django.contrib.auth.forms import UserCreationForm
@@ -8,7 +10,7 @@ from django.utils.translation import gettext_lazy as _
 
 from judge import languages
 
-from .models import Problem
+from .models import Problem, Submission
 
 
 LANGUAGE_CHOICES = [(key, lang.name) for key, lang in languages.LANGUAGES.items()]
@@ -73,6 +75,21 @@ class SubmitForm(forms.Form):
         # detection in some editors.
         data["source"] = source.replace("\r\n", "\n").replace("\r", "\n")
         return data
+
+
+def submit_form_for(request, problem):
+    """The editor for a problem page: empty, or holding an earlier submission.
+
+    `?from=<id>` loads that submission's code. Returns (form, submission), with
+    None for the submission when there isn't one this user may open here.
+    """
+    wanted = request.GET.get("from", "")
+    if request.user.is_authenticated and re.fullmatch(r"[0-9]{1,15}", wanted):
+        earlier = Submission.objects.filter(pk=int(wanted), problem=problem).first()
+        if earlier is not None and earlier.visible_to(request.user):
+            return SubmitForm(initial={"language": earlier.language,
+                                       "source": earlier.source}), earlier
+    return SubmitForm(), None
 
 
 class ProblemPackageForm(forms.Form):
