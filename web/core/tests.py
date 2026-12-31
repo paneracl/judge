@@ -803,3 +803,157 @@ class BundledProblemTests(TestCase):
                     self.assertEqual(problem.max_score, 100)
                     self.assertEqual(problem.tags.count(), 1)
                     self.assertEqual(problem.statements.count(), 2)
+
+
+class HiddenAnswerTests(TestCase):
+    """Students never read the expected answer of a hidden test."""
+
+    def setUp(self):
+        import json
+        from core.models import SubmissionSubtask, SubmissionTest
+        self.problem = Problem.objects.create(code="hideans", title="H", is_public=True)
+        self.problem.package_dir.mkdir(parents=True, exist_ok=True)
+        self.write = lambda **kw: (self.problem.package_dir / "problem.json").write_text(
+            json.dumps({"code": "hideans", "subtasks": [
+                {"index": 1, "points": 100, "tests": ["01", "02"]}], **kw}))
+        self.write()
+        self.student = User.objects.create_user("stu")
+        self.submission = Submission.objects.create(
+            user=self.student, problem=self.problem, language="cpp17", source="x",
+            status=Submission.Status.DONE, verdict="WA", max_score=100)
+        subtask = SubmissionSubtask.objects.create(
+            submission=self.submission, index=1, points=100, verdict="WA")
+        for name, verdict, message in [
+                ("01", "WA", "token 1: expected 'SAMPLE', got '7'"),
+                ("02", "WA", "token 4: expected 'SECRET-A', got 'SECRET-B'"),
+                ("03", "WA", "expected 987 tokens, got 3"),
+                ("04", "WA", "token 2: expected 3.25, got 3.5 (delta 0.25)"),
+                ("05", "WA", "output does not match exactly"),
+                ("06", "WA", "custom checker says SECRET-C"),
+                ("07", "PA", "0.5 SECRET-D"), ("08", "AC", "SECRET-E"),
+                ("09", "IE", "checker failed: SECRET-F"),
+                ("10", "RE", "Segmentation fault (signal 11)")]:
+            SubmissionTest.objects.create(subtask=subtask, name=name, verdict=verdict,
+                                          message=message)
+
+    def tearDown(self):
+        import shutil
+        shutil.rmtree(self.problem.package_dir, ignore_errors=True)
+
+    def page(self, user):
+        self.client.force_login(user)
+        return self.client.get(self.submission.get_absolute_url())
+
+    def test_student_view(self):
+        page = self.page(self.student)
+        for secret in ("SECRET", "987", "3.25", "delta"):
+            self.assertNotContains(page, secret)
+        for shown in ("SAMPLE", "First difference at value 4", "First difference at value 2",
+                      "too many or too few", "Segmentation fault"):
+            self.assertContains(page, shown)
+
+    def test_sample_is_hidden_when_its_input_is_not_shown(self):
+        for option in ({"hide_sample_input": True}, {"sample_input": "1 2"}):
+            with self.subTest(option=option):
+                self.write(**option)
+                self.assertNotContains(self.page(self.student), "SAMPLE")
+
+    def test_staff_view_is_complete(self):
+        page = self.page(User.objects.create_user("boss", is_staff=True))
+        for text in ("SECRET-A", "SECRET-F", "expected 987 tokens"):
+            self.assertContains(page, text)
+
+    def test_judge_exception_is_not_shown_to_students(self):
+        Submission.objects.update(message="FileNotFoundError: /srv/oj/problems/x")
+        self.assertNotContains(self.page(self.student), "/srv/oj")
+        self.assertContains(self.page(self.student), "please tell your teacher")
+        self.assertContains(self.page(User.objects.create_user("b", is_staff=True)), "/srv/oj")
+
+
+class PasswordTests(TestCase):
+
+    OLD, NEW = "Old-pw-123456", "New-pw-654321"
+
+    def setUp(self):
+        self.student = User.objects.create_user("maria", password=self.OLD)
+        self.boss = User.objects.create_superuser("boss", password=self.OLD)
+
+    def make_link(self, actor, target):
+        self.client.force_login(actor)
+        page = self.client.post("/admin/auth/user/", {
+            "action": "create_password_links", "_selected_action": [target.pk]}, follow=True)
+        import re
+        found = re.search(r"<code>http://testserver(/accounts/reset/[^<]+)</code>",
+                          page.content.decode())
+        self.client.logout()
+        return found[1] if found else None
+
+    def set_password(self, link):
+        form = self.client.get(link, follow=True)
+        return self.client.post(form.request["PATH_INFO"], {
+            "new_password1": self.NEW, "new_password2": self.NEW}, follow=True)
+
+    def can_sign_in(self, username, password):
+        ok = self.client.login(username=username, password=password)
+        self.client.logout()
+        return ok
+
+    def test_student_changes_own_password(self):
+        self.assertEqual(self.client.get("/accounts/password/").status_code, 302)
+        self.client.force_login(self.student)
+        self.assertContains(self.client.get("/"), 'href="/accounts/password/"')
+        data = {"new_password1": self.NEW, "new_password2": self.NEW}
+        self.client.post("/accounts/password/", {"old_password": "wrong", **data})
+        self.assertFalse(self.can_sign_in("maria", self.NEW))
+        self.client.force_login(self.student)
+        page = self.client.post("/accounts/password/", {"old_password": self.OLD, **data},
+                                follow=True)
+        self.assertContains(page, "Your password has been changed.")
+        self.assertContains(page, "Sign out")                 # still signed in
+        self.assertTrue(self.can_sign_in("maria", self.NEW))
+
+    def test_link_works_exactly_once(self):
+        link = self.make_link(self.boss, self.student)
+        self.assertContains(self.set_password(link), "Your new password is set")
+        self.assertTrue(self.can_sign_in("maria", self.NEW))
+        self.assertFalse(self.can_sign_in("maria", self.OLD))
+        self.assertContains(self.client.get(link, follow=True), "already used")
+
+    def test_link_expires(self):
+        link = self.make_link(self.boss, self.student)
+        with self.settings(PASSWORD_RESET_TIMEOUT=-1):
+            self.assertContains(self.client.get(link, follow=True), "expired")
+
+    def test_link_is_for_that_student_only(self):
+        link = self.make_link(self.boss, self.student)
+        other = self.make_link(self.boss, self.boss)
+        mixed = "/".join(link.split("/")[:3] + [other.split("/")[3]] + link.split("/")[4:])
+        self.assertContains(self.client.get(mixed, follow=True), "already used")
+
+    def test_teacher_cannot_reset_staff(self):
+        from django.contrib.auth.models import Permission
+        teacher = User.objects.create_user("teacher", is_staff=True)
+        teacher.user_permissions.add(*Permission.objects.filter(
+            codename__in=["change_user", "view_user"]))
+        self.assertIsNotNone(self.make_link(teacher, self.student))
+        self.assertIsNone(self.make_link(teacher, self.boss))
+
+    def test_students_cannot_make_links(self):
+        self.assertIsNone(self.make_link(self.student, self.boss))
+
+    def test_reset_clears_the_login_lock(self):
+        from axes.models import AccessAttempt
+        for name in ("maria", "someone"):
+            AccessAttempt.objects.create(username=name, ip_address="1.2.3.4",
+                                         user_agent="x", failures_since_start=8)
+        self.set_password(self.make_link(self.boss, self.student))
+        self.assertEqual(list(AccessAttempt.objects.values_list("username", flat=True)),
+                         ["someone"])
+
+    def test_login_page_points_to_help(self):
+        self.assertContains(self.client.get("/accounts/login/"), "/accounts/forgot/")
+        self.assertContains(self.client.get("/accounts/forgot/"), "Ask your teacher")
+
+    def test_admin_keeps_its_own_password_page(self):
+        self.client.force_login(self.boss)
+        self.assertContains(self.client.get("/admin/password_change/"), "site-name")

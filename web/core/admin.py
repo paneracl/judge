@@ -5,10 +5,16 @@ import shutil
 from pathlib import Path
 
 from django.contrib import admin, messages
+from django.contrib.auth.admin import UserAdmin
+from django.contrib.auth.models import User
+from django.contrib.auth.tokens import default_token_generator
 from django.forms import formset_factory
 from django.http import HttpResponseRedirect
 from django.shortcuts import get_object_or_404, render
 from django.urls import path, reverse
+from django.utils.encoding import force_bytes
+from django.utils.html import format_html
+from django.utils.http import urlsafe_base64_encode
 
 from .forms import (ManualTestForm, ProblemAdminForm, ProblemPackageForm,
                     SubtaskForm)
@@ -663,3 +669,35 @@ class ParticipationAdmin(admin.ModelAdmin):
     list_filter = ("contest", "is_hidden")
     search_fields = ("user__username", "contest__slug")
     autocomplete_fields = ["user", "contest"]
+
+
+admin.site.unregister(User)
+
+
+@admin.register(User)
+class AccountAdmin(UserAdmin):
+    """The stock user admin plus one-time links for forgotten passwords.
+
+    Student accounts have no email address, so the teacher passes the link on.
+    """
+    list_display = ("username", "first_name", "is_staff", "is_active", "last_login")
+    actions = ["create_password_links"]
+
+    @admin.action(description="Create password reset link", permissions=["change"])
+    def create_password_links(self, request, queryset):
+        for user in queryset:
+            # Otherwise a teacher could take over an administrator's account.
+            if (user.is_staff or user.is_superuser) and not request.user.is_superuser:
+                self.message_user(request, f"{user.username}: only a superuser can "
+                                  "reset a staff password.", messages.ERROR)
+                continue
+            if not user.is_active:
+                self.message_user(request, f"{user.username}: the account is not active.",
+                                  messages.ERROR)
+                continue
+            link = request.build_absolute_uri(reverse("password_reset_confirm", args=[
+                urlsafe_base64_encode(force_bytes(user.pk)),
+                default_token_generator.make_token(user)]))
+            self.message_user(request, format_html(
+                "Send this link to <strong>{}</strong> only. It works once, for 3 days: "
+                "<code>{}</code>", user.username, link), messages.SUCCESS)

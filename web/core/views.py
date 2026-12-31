@@ -1,16 +1,19 @@
 from __future__ import annotations
 
+import re
 from datetime import timedelta
 
+from axes.utils import reset as axes_reset
 from django.conf import settings
 from django.contrib import messages
 from django.contrib.auth import login
+from django.contrib.auth import views as auth_views
 from django.contrib.auth.decorators import login_required
 from django.core.paginator import Paginator
 from django.db.models import Max, Q
 from django.http import Http404, JsonResponse
 from django.shortcuts import get_object_or_404, redirect, render
-from django.urls import reverse
+from django.urls import reverse, reverse_lazy
 from django.utils import timezone
 from django.utils.translation import gettext as _
 
@@ -151,6 +154,37 @@ def submit(request, code):
     return redirect(submission)
 
 
+def _student_message(test, sample_test) -> str:
+    """What a student may read about one test.
+
+    A checker's message quotes the expected answer, and the student's own
+    output next to it, which a program can use to print the hidden input. With
+    either, a task can be solved by copying answers test by test. So outside
+    the sample test only the place of the first difference is shown. Messages
+    about crashes and limits say nothing about the test and stay.
+    """
+    if test.name == sample_test or test.verdict not in ("AC", "PA", "WA", "IE"):
+        return test.message
+    if test.verdict == "IE":
+        return _("Judge error; this is not your fault")
+    if test.verdict != "WA":
+        return ""
+    if match := re.match(r"token (\d+):", test.message):
+        return _("First difference at value %(n)s of your output") % {"n": match[1]}
+    if re.match(r"expected \d+ tokens, got", test.message):
+        return _("Your output has too many or too few values")
+    return ""
+
+
+def _sample_test_for(problem) -> str | None:
+    if not problem.package_exists:
+        return None
+    try:
+        return JudgeProblem(problem.package_dir).sample_test()
+    except Exception:                              # noqa: BLE001 - never break the page
+        return None
+
+
 @login_required
 def submission_detail(request, pk):
     submission = get_object_or_404(
@@ -188,8 +222,19 @@ def submission_detail(request, pk):
         else:
             subtask.visible_tests = []
 
+    message = submission.message
+    if not request.user.is_staff:
+        sample_test = _sample_test_for(submission.problem)
+        for subtask in subtasks:
+            for test in subtask.visible_tests:
+                test.message = _student_message(test, sample_test)
+        if message:                                # an exception from the judge
+            message = _("The judge could not grade this submission. It is not your "
+                        "fault; please tell your teacher.")
+
     return render(request, "core/submission_detail.html", {
         "submission": submission,
+        "message": message,
         "subtasks": [] if level == "minimal" else subtasks,
         "detail_level": level,
         "hide_score": not submission.score_visible_to(request.user),
@@ -325,6 +370,29 @@ def submission_list(request):
     page = Paginator(queryset, 50).get_page(request.GET.get("page"))
     page.object_list = with_score_visibility(page.object_list, request.user)
     return render(request, "core/submission_list.html", {"page": page})
+
+
+class ChangePasswordView(auth_views.PasswordChangeView):
+    # Own template name: the admin ships one called password_change_form.html,
+    # and whichever app is found first would win for both.
+    template_name = "registration/change_password.html"
+    success_url = reverse_lazy("problem_list")
+
+    def form_valid(self, form):
+        messages.success(self.request, _("Your password has been changed."))
+        return super().form_valid(form)
+
+
+class SetPasswordView(auth_views.PasswordResetConfirmView):
+    """Opened from the one-time link a teacher creates in the admin."""
+    template_name = "registration/set_password.html"
+    success_url = reverse_lazy("login")
+
+    def form_valid(self, form):
+        # Whoever forgot a password has usually also locked themselves out.
+        axes_reset(username=self.user.get_username())
+        messages.success(self.request, _("Your new password is set. Sign in with it."))
+        return super().form_valid(form)
 
 
 def register(request):

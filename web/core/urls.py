@@ -1,5 +1,6 @@
 from django.contrib.auth import views as auth_views
 from django.urls import path
+from django.views.generic import TemplateView
 
 from . import contest_views, views
 
@@ -35,5 +36,11 @@ urlpatterns = [
 
     path("accounts/register/", views.register, name="register"),
     path("accounts/login/", auth_views.LoginView.as_view(), name="login"),
+    path("accounts/password/", views.ChangePasswordView.as_view(), name="change_password"),
+    path("accounts/forgot/",
+         TemplateView.as_view(template_name="registration/forgot_password.html"),
+         name="forgot_password"),
+    path("accounts/reset/<uidb64>/<token>/", views.SetPasswordView.as_view(),
+         name="password_reset_confirm"),
     path("accounts/logout/", auth_views.LogoutView.as_view(), name="logout"),
 ]

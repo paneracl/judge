@@ -165,6 +165,17 @@ class Problem:
         except OSError:
             return None
 
+    def sample_test(self) -> str | None:
+        """Name of the test whose input students are already shown, if any."""
+        explicit = self.spec.get("sample_input")
+        if self.spec.get("hide_sample_input") or (
+                isinstance(explicit, str) and explicit.strip()):
+            return None
+        subtasks = self.subtasks
+        if not subtasks or not subtasks[0].get("tests"):
+            return None
+        return subtasks[0]["tests"][0]
+
     def limits_for(self, lang: languages.Language, *, compiling: bool = False) -> RunLimits:
         override = self.spec.get("language_overrides", {}).get(lang.key, {})
         multiplier = float(override.get("time_multiplier", lang.time_multiplier))

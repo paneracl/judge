@@ -641,3 +641,55 @@ msgstr "Αντιγράφηκε"
 
 msgid "Edit and resubmit"
 msgstr "Επεξεργασία και νέα υποβολή"
+
+#, python-format
+msgid "First difference at value %(n)s of your output"
+msgstr "Πρώτη διαφορά στην τιμή %(n)s της εξόδου σου"
+
+msgid "Your output has too many or too few values"
+msgstr "Η έξοδός σου έχει περισσότερες ή λιγότερες τιμές από όσες πρέπει"
+
+msgid "Judge error; this is not your fault"
+msgstr "Σφάλμα του κριτή· δεν φταις εσύ"
+
+msgid ""
+"The judge could not grade this submission. It is not your fault; please tell "
+"your teacher."
+msgstr ""
+"Δεν ήταν δυνατή η βαθμολόγηση αυτής της υποβολής. Δεν φταις εσύ· ενημέρωσε "
+"τον καθηγητή σου."
+
+msgid "Your password has been changed."
+msgstr "Ο κωδικός σου άλλαξε."
+
+msgid "Your new password is set. Sign in with it."
+msgstr "Ο νέος κωδικός σου ορίστηκε. Κάνε σύνδεση με αυτόν."
+
+msgid "Change password"
+msgstr "Αλλαγή κωδικού"
+
+msgid "Choose a new password"
+msgstr "Διάλεξε νέο κωδικό"
+
+msgid "Save new password"
+msgstr "Αποθήκευση νέου κωδικού"
+
+msgid ""
+"This link has expired or was already used. Ask your teacher for a new one."
+msgstr ""
+"Ο σύνδεσμος έληξε ή έχει ήδη χρησιμοποιηθεί. Ζήτησε νέο από τον καθηγητή σου."
+
+msgid "Forgot your password?"
+msgstr "Ξέχασες τον κωδικό σου;"
+
+msgid ""
+"Ask your teacher for a password link and tell them your username. The link "
+"lets you choose a new password."
+msgstr ""
+"Ζήτησε από τον καθηγητή σου έναν σύνδεσμο κωδικού και πες του το όνομα χρήστη "
+"σου. Με τον σύνδεσμο διαλέγεις νέο κωδικό."
+
+msgid ""
+"Too many wrong attempts? Sign-in opens again by itself after about 15 minutes."
+msgstr ""
+"Πολλές λάθος προσπάθειες; Η σύνδεση ανοίγει ξανά μόνη της σε περίπου 15 λεπτά."

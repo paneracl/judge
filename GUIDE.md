@@ -220,6 +220,12 @@ Worth knowing, so you can answer questions:
   subtask scores only, verdict alone) depends on the contest's feedback
   setting.
 
+- **No expected answers.** On a wrong answer a student sees where their output
+  first differs, not what the answer was; otherwise a task can be solved by
+  copying answers test by test. The first test is the exception, because its
+  input is already on the page (unless `hide_sample_input` or `sample_input`
+  is set). Staff always see the full detail.
+
 ## Greek or English
 
 The site opens in **English**. The **EN | ΕΛ** switch in the top bar changes
@@ -376,6 +382,12 @@ yourself, so you've seen both views before anyone else has.
   "Rejudge selected submissions". Useful after fixing a broken checker.
 - **See everyone's submissions** — Admin → Submissions, or `/submissions/`
   on the site itself while signed in as staff.
+- **A student forgot their password** — Admin → Users → tick the student →
+  action "Create password reset link" → Go. Copy the link at the top of the
+  page and send it to that student only: it works once, for 3 days. It also
+  clears a login lock. Only a superuser can do this for staff accounts.
+  Students change a password they know by clicking their own username, top
+  right.
 - **A student is locked out of login** — after 8 failed password attempts an
   account is temporarily locked (a brute-force guard). It clears itself after
   15 minutes, or you can clear it immediately from the server:

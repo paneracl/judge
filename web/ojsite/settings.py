@@ -147,6 +147,9 @@ STATIC_URL = "static/"
 STATIC_ROOT = Path(os.environ.get("OJ_STATIC_ROOT", BASE_DIR / "staticfiles"))
 DEFAULT_AUTO_FIELD = "django.db.models.BigAutoField"
 
+# How long a teacher's one-time password link works. Long enough for a student
+# who only sees the message after the weekend.
+PASSWORD_RESET_TIMEOUT = 3 * 24 * 3600
 LOGIN_URL = "login"
 LOGIN_REDIRECT_URL = "problem_list"
 LOGOUT_REDIRECT_URL = "problem_list"
