@@ -16,11 +16,11 @@
   <ul class="checks">
     <li>{% if has_statement %}<span class="yes">✓</span> {% translate "It has a statement." %}{% else %}<span class="no">○</span> {% translate "Write the statement." %}{% endif %}</li>
     <li>{% if task.test_count %}<span class="yes">✓</span> {% blocktranslate with n=task.test_count p=task.max_score|floatformat:"-2" %}Tests: {{ n }}, points: {{ p }}.{% endblocktranslate %}{% else %}<span class="no">○</span> {% translate "Add tests." %}{% endif %}</li>
-    <li>{% if solved %}<span class="yes">✓</span> {% translate "Your own solution was accepted." %}{% else %}<span class="no">○</span> {% translate "Submit your own correct solution. It is the easiest way to find a mistake in the tests." %}{% endif %}</li>
+    <li>{% if model.state == "good" %}<span class="yes">✓</span> {% translate "The model solution passes every test." %}{% elif model.state == "waiting" %}<span class="no">…</span> {% translate "The model solution is being run on every test." %}{% elif model.state == "bad" %}<span class="no">✗</span> {% translate "The model solution does not pass. Either it or a test is wrong; see below." %}{% else %}<span class="no">○</span> {% translate "Add a model solution below. It is the easiest way to find a mistake in the tests." %}{% endif %}</li>
   </ul>
   <form method="post" action="{% url 'task_action' task.code %}" style="margin-top:1rem">{% csrf_token %}
     {% if task.is_public %}<button class="btn-plain" name="action" value="unpublish">{% translate "Make private" %}</button>
-    {% else %}<button name="action" value="publish"{% if not has_statement or not task.test_count %} disabled style="opacity:.5"{% endif %}>{% translate "Publish" %}</button>{% endif %}
+    {% else %}<button name="action" value="publish"{% if not has_statement or not task.test_count %} disabled style="opacity:.5"{% elif model.state != "good" %} onclick="return confirm(this.dataset.ask)" data-ask="{% translate 'No solution has passed all the tests yet. Publish anyway?' %}"{% endif %}>{% translate "Publish" %}</button>{% endif %}
   </form>
 </div>
 
@@ -30,6 +30,39 @@
   <p style="margin-top:0">{% blocktranslate with n=outdated %}You changed the tests or limits after {{ n }} submissions were graded. Their scores are from the old version.{% endblocktranslate %}</p>
   <form method="post" action="{% url 'task_action' task.code %}">{% csrf_token %}<button class="btn-plain" name="action" value="regrade">{% translate "Grade them again" %}</button></form>
 </div>{% endif %}
+
+<div class="card" id="solution">
+  <h2 style="margin-top:0">{% translate "Model solution" %}</h2>
+  {% if model.solution %}<p>{% if model.state == "waiting" %}<span class="v v-pending">{% translate "RUNNING" %}</span>{% else %}<span class="v v-{{ model.solution.verdict }}">{{ model.solution.verdict }}</span> {{ model.solution.score|floatformat:"-2" }}/{{ model.solution.max_score|floatformat:"-2" }}{% endif %}
+    · <span class="mono">{{ model.solution.language }}</span> · {{ model.solution.user.first_name|default:model.solution.user.username }} · <a href="{{ model.solution.get_absolute_url }}">{% translate "See the code and every test" %}</a></p>{% endif %}
+  {% if model.state == "bad" %}
+    {% if model.failed %}<p>{% blocktranslate with f=model.failed_count n=model.test_count %}It fails {{ f }} of {{ n }} tests. Check these by hand:{% endblocktranslate %}</p>
+    <div class="wide"><table><thead><tr><th>{% translate "Test" %}</th><th>{% translate "Verdict" %}</th><th>{% translate "Detail" %}</th></tr></thead><tbody>{% for t in model.failed %}<tr><td class="mono">{{ t.name }}</td><td><span class="v v-{{ t.verdict }}">{{ t.verdict }}</span></td><td class="mono">{{ t.message }}</td></tr>{% endfor %}</tbody></table></div>
+    {% elif model.solution.compile_output %}<pre>{{ model.solution.compile_output }}</pre>{% endif %}
+  {% endif %}
+  <details{% if not model.solution %} open{% endif %}><summary>{% if model.solution %}{% translate "Change it" %}{% else %}{% translate "Add one" %}{% endif %}</summary>
+    <form method="post" action="{% url 'task_action' task.code %}" enctype="multipart/form-data">{% csrf_token %}
+      <label for="sol-lang">{% translate "Language" %}</label>
+      <select id="sol-lang" name="language" style="width:auto">{% for key, name in languages %}<option value="{{ key }}"{% if key == model.solution.language %} selected{% endif %}>{{ name }}</option>{% endfor %}</select>
+      <label for="sol-source">{% translate "Source code" %}</label>
+      <textarea id="sol-source" name="source" rows="10" spellcheck="false">
+{{ model.solution.source|default:"" }}</textarea>
+      <label for="sol-file">{% translate "…or upload a file" %}</label><input type="file" id="sol-file" name="upload" accept=".cpp,.cc,.cxx,.py">
+      <p style="margin-bottom:0"><button class="btn-plain" name="action" value="solution">{% translate "Run it on every test" %}</button> <span class="hint">{% translate "Students never see it. It is checked again whenever the tests change." %}</span></p>
+    </form></details>
+</div>
+{% if model.state == "waiting" %}<script>
+(function () {
+  var left = 150;
+  (function look() {
+    if (!left--) return;
+    setTimeout(function () {
+      fetch("{% url 'submission_status' model.solution.pk %}").then(function (r) { return r.json(); })
+        .then(function (d) { if (d.status === "done") location.reload(); else look(); }).catch(look);
+    }, 1500);
+  })();
+})();
+</script>{% endif %}
 
 <p class="sub">{% blocktranslate with n=submission_count %}Submissions so far: {{ n }}.{% endblocktranslate %}
 {% if used_in %}{% translate "Used in:" %} {% for u in used_in %}{{ u.classroom.name }}{% if u.classroom.teacher_id != user.id %} ({{ u.classroom.teacher.first_name|default:u.classroom.teacher.username }}){% endif %}{% if not forloop.last %}, {% endif %}{% endfor %}.{% endif %}</p>

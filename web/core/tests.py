@@ -2401,3 +2401,132 @@ class ChapterTests(TeacherBase):
         self.assertEqual(self.spec(one)["chapters"], ["a-lyk:7.4", "b-lyk:7.1.3"])
         with self.assertRaises(CommandError):
             call_command("setchapters", f"{one.code}=b-lyk:8")
+
+
+class ModelSolutionTests(TeacherBase):
+    """The teacher's own solution, run on every test."""
+
+    GOOD, BAD = "print(int(input()) ** 2)", "print(int(input()) * 5)"
+
+    def setUp(self):
+        super().setUp()
+        inline = self.settings(JUDGE_INLINE=True)
+        inline.enable()
+        self.addCleanup(inline.disable)
+
+    def add(self, task, source, language="py3", **more):
+        return self.client.post(f"/teacher/tasks/{task.code}/action/", {
+            "action": "solution", "language": language, "source": source, **more}, follow=True)
+
+    def home(self, task):
+        return self.client.get(f"/teacher/tasks/{task.code}/")
+
+    def test_right_then_wrong_then_tests_change(self):
+        task = self.task(self.ann)                     # 5 -> 25, 0 -> 0
+        self.assertEqual(self.home(task).context["model"]["state"], "none")
+        page = self.add(task, self.GOOD)
+        self.assertContains(page, "passes every test")
+        page = self.add(task, self.BAD)
+        self.assertContains(page, "passes every test")  # 5*5 and 0*5: the tests are weak
+        page = self.save_tests(task.code, [("100", "min", [("5", "25"), ("3", "9")])])
+        self.assertEqual(page.context["model"]["state"], "bad")
+        self.assertContains(page, "It fails 1 of 2 tests")
+        self.assertContains(page, "expected &#x27;9&#x27;, got &#x27;15&#x27;")
+        page = self.add(task, self.GOOD)
+        self.assertEqual(page.context["model"]["state"], "good")
+        # A wrong expected answer is found as soon as it is saved.
+        page = self.save_tests(task.code, [("100", "min", [("5", "25"), ("3", "6")])])
+        self.assertEqual(page.context["model"]["state"], "bad")
+
+    def test_same_solution_is_not_kept_twice(self):
+        task = self.task(self.ann)
+        self.add(task, self.GOOD)
+        self.add(task, self.GOOD + "\n")
+        self.assertEqual(Submission.objects.count(), 1)
+
+    def test_accepted_solution_is_picked_up(self):
+        task = self.task(self.ann)
+        for user, verdict in ((self.s1, "AC"), (self.bob, "AC"), (self.ann, "WA")):
+            self.submission(user, task, score=100 if verdict == "AC" else 0)
+        self.assertEqual(self.home(task).context["model"]["state"], "none")
+        mine = self.submission(self.ann, task)
+        self.assertEqual(self.home(task).context["model"]["solution"], mine)
+        mine.delete()
+        self.assertEqual(self.home(task).context["model"]["state"], "none")
+
+    def test_waiting_and_compile_error(self):
+        task = self.task(self.ann)
+        with self.settings(JUDGE_INLINE=False):
+            page = self.add(task, self.GOOD)
+            self.assertEqual(page.context["model"]["state"], "waiting")
+            self.assertContains(page, "/status/")
+        page = self.add(task, "int main( {", language="cpp17")
+        self.assertEqual(page.context["model"]["state"], "bad")
+        self.assertContains(page, "error")
+        self.assertContains(self.add(task, "   "), "Paste some code")
+
+    def test_publishing_without_one_warns_but_works(self):
+        task = self.task(self.ann)
+        self.assertContains(self.home(task), "Publish anyway?")
+        page = self.client.post(f"/teacher/tasks/{task.code}/action/", {"action": "publish"}, follow=True)
+        self.assertContains(page, "No solution has passed all its tests yet")
+        self.assertTrue(Problem.objects.get(pk=task.pk).is_public)
+        self.add(task, self.GOOD)
+        self.client.post(f"/teacher/tasks/{task.code}/action/", {"action": "unpublish"})
+        self.assertNotContains(self.home(task), "Publish anyway?")
+
+    def test_who_may_see_it(self):
+        task = self.task(self.ann, is_public=True)
+        self.classroom(self.bob, self.s1, tasks=[task])
+        self.as_(self.admin)
+        self.add(task, self.GOOD)
+        url = Submission.objects.get().get_absolute_url()
+        for user, status in ((self.admin, 200), (self.ann, 200), (self.bob, 404), (self.s1, 404)):
+            with self.subTest(user=user.username):
+                self.as_(user)
+                self.assertEqual(self.client.get(url).status_code, status)
+                self.assertEqual(self.client.get(url + "status/").status_code, status)
+        for user in (self.bob, self.s1):
+            self.as_(user)
+            self.assertEqual(self.add(task, self.BAD).status_code, 404)
+            self.assertNotContains(self.client.get("/submissions/"), url)
+            self.assertNotContains(self.client.get(f"/problems/{task.code}/"), "int(input())")
+
+    def test_it_does_not_block_deleting(self):
+        task = self.task(self.ann)
+        self.as_(self.admin)
+        self.add(task, self.GOOD)
+        self.as_(self.ann)
+        self.assertTrue(self.home(task).context["can_delete"])
+        self.client.post(f"/teacher/tasks/{task.code}/action/", {"action": "delete"})
+        self.assertFalse(Problem.objects.exists() or Submission.objects.exists())
+
+    def test_packages(self):
+        zip_, upload = TaskEditorTests.zip, TaskEditorTests.upload
+        self.as_(self.ann)
+        page = upload(self, zip_(self, extra={"solution.py": "print(input())"}))
+        self.assertEqual(page.context["model"]["state"], "good")
+        for name, text in (("solution.py", "\0"), ("solution.py", "  "), ("solution.txt", "x"),
+                           ("solutions/", ""), ("solution.py", b"\xff\xfe\x00")):
+            page = upload(self, zip_(self, code=f"c{abs(hash((name, text)))}", extra={name: text}))
+            self.assertEqual(page.context["model"]["state"], "none")
+
+    def test_bulk_import_adds_missing_solutions_only(self):
+        import json
+        from django.core.files.uploadedfile import SimpleUploadedFile
+        task = self.task(self.ann)
+        before = (task.title, task.test_count)
+
+        def bulk(source):
+            self.as_(self.admin)
+            data = zipped({"square/problem.json": json.dumps({"code": "square", "title": "STOLEN"}),
+                           "square/solution.py": source})
+            data = data if isinstance(data, bytes) else data.read() if hasattr(data, "read") else data
+            archive = SimpleUploadedFile("b.zip", data) if isinstance(data, bytes) else data
+            return self.client.post("/teacher/tasks/bulk/", {"archive": archive})
+        self.assertContains(bulk(self.GOOD), "only its model solution was added")
+        self.assertContains(bulk(self.BAD), "already exists")
+        task.refresh_from_db()
+        self.assertEqual((task.title, task.test_count), before)
+        self.assertEqual(task.owner, self.ann)
+        self.assertEqual(task.model_solution.source, self.GOOD)

@@ -79,6 +79,9 @@ class Problem(models.Model):
     # Set when the tests or limits change, so that classes can be told that
     # older scores were given by different tests.
     tests_changed_at = models.DateTimeField(null=True, blank=True, editable=False)
+    # The teacher's own solution; see solutions.py.
+    model_solution = models.ForeignKey("Submission", null=True, blank=True, editable=False,
+                                       on_delete=models.SET_NULL, related_name="+")
 
     # cached from problem.json at import time
     time_limit = models.FloatField(default=1.0)

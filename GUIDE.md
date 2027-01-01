@@ -307,6 +307,14 @@ The classes are `c-gym`, `a-lyk`, `b-lyk` and `c-lyk`. The chapters are the
 ones in `web/core/curriculum.py`; a class alone (`"c-lyk"`) is allowed too.
 Unknown entries are ignored with a warning.
 
+### Model solution
+
+A package may hold the teacher's own solution, as `solution.cpp` or
+`solution.py`. It is run on every test when the package is uploaded and again
+whenever the tests change, and the task page shows the result. Students never
+see it. "Import many" also adds the solution to a task that already exists, if
+that task has none; nothing else of it changes.
+
 ### Importing many at once
 
 **Teacher → My tasks → Import many** (superusers only) takes one zip with a

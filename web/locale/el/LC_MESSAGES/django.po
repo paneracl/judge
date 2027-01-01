@@ -1115,12 +1115,6 @@ msgstr "Τεστ: %(n)s, μονάδες: %(p)s."
 msgid "Add tests."
 msgstr "Προσθέστε τεστ."
 
-msgid "Your own solution was accepted."
-msgstr "Η δική σας λύση έγινε δεκτή."
-
-msgid "Submit your own correct solution. It is the easiest way to find a mistake in the tests."
-msgstr "Υποβάλετε μια δική σας σωστή λύση. Είναι ο ευκολότερος τρόπος να βρείτε λάθος στα τεστ."
-
 msgid "Make private"
 msgstr "Να γίνει ιδιωτικό"
 
@@ -1496,3 +1490,55 @@ msgstr "Τάξη και κεφάλαιο (προαιρετικά)"
 
 msgid "Add it to another class too"
 msgstr "Προσθήκη και σε άλλη τάξη"
+
+msgid "The model solution passes every test."
+msgstr "Η πρότυπη λύση περνά όλα τα τεστ."
+
+msgid "The model solution is being run on every test."
+msgstr "Η πρότυπη λύση εκτελείται σε όλα τα τεστ."
+
+msgid "The model solution does not pass. Either it or a test is wrong; see below."
+msgstr "Η πρότυπη λύση δεν περνά. Είτε αυτή είτε κάποιο τεστ έχει λάθος· δείτε πιο κάτω."
+
+msgid "Add a model solution below. It is the easiest way to find a mistake in the tests."
+msgstr "Προσθέστε πιο κάτω μια πρότυπη λύση. Είναι ο ευκολότερος τρόπος να βρείτε λάθος στα τεστ."
+
+msgid "No solution has passed all the tests yet. Publish anyway?"
+msgstr "Καμία λύση δεν έχει περάσει ακόμη όλα τα τεστ. Να δημοσιευθεί ούτως ή άλλως;"
+
+msgid "No solution has passed all its tests yet, so a test may be wrong. Add a model solution below."
+msgstr "Καμία λύση δεν έχει περάσει ακόμη όλα τα τεστ, άρα κάποιο τεστ μπορεί να έχει λάθος. Προσθέστε πιο κάτω μια πρότυπη λύση."
+
+msgid "The solution is being run on every test."
+msgstr "Η λύση εκτελείται σε όλα τα τεστ."
+
+msgid "Model solution"
+msgstr "Πρότυπη λύση"
+
+msgid "RUNNING"
+msgstr "ΕΚΤΕΛΕΙΤΑΙ"
+
+msgid "See the code and every test"
+msgstr "Δείτε τον κώδικα και όλα τα τεστ"
+
+#, python-format
+msgid "It fails %(f)s of %(n)s tests. Check these by hand:"
+msgstr "Αποτυγχάνει σε %(f)s από τα %(n)s τεστ. Ελέγξτε τα εσείς:"
+
+msgid "Change it"
+msgstr "Αλλαγή"
+
+msgid "Add one"
+msgstr "Προσθήκη"
+
+msgid "Run it on every test"
+msgstr "Εκτέλεση σε όλα τα τεστ"
+
+msgid "Students never see it. It is checked again whenever the tests change."
+msgstr "Οι μαθητές δεν τη βλέπουν ποτέ. Ελέγχεται ξανά κάθε φορά που αλλάζουν τα τεστ."
+
+msgid "(or solution.py: your own solution, run on every test)"
+msgstr "(ή solution.py: η δική σας λύση, που εκτελείται σε όλα τα τεστ)"
+
+msgid "If it has no model solution and the zip brings one, only that is added."
+msgstr "Αν δεν έχει πρότυπη λύση και υπάρχει στο zip, προστίθεται μόνο αυτή."

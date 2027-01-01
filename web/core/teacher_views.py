@@ -21,10 +21,10 @@ from django.utils import timezone
 from django.utils.translation import get_language, gettext as _, gettext_lazy
 from django.views.decorators.http import require_POST
 
-from . import authoring, curriculum, listing, pictures
+from . import authoring, curriculum, listing, pictures, solutions
 from .access import (can_edit_problem, is_admin, is_teacher, superuser_required,
                      teacher_required)
-from .forms import RegisterForm
+from .forms import RegisterForm, SubmitForm
 from .judging import enqueue
 from .models import Problem, Statement, Submission, Teacher, TeacherInvite
 from .packages import (MAX_MEMORY_MB, MAX_TESTS, MAX_TIME_LIMIT, PackageError, import_many,
@@ -255,16 +255,17 @@ def _save_statement(problem, language, body, *, pdf=None, drop_pdf=False) -> Non
 @teacher_required
 def task_home(request, code):
     task = own_problem(request, code)
-    solved = task.submissions.filter(user=request.user, verdict="AC").exists()
+    solutions.refresh(task, task.owner, request.user)
     outdated = 0
     if task.tests_changed_at:
         outdated = task.submissions.filter(
             contest=None, status=Submission.Status.DONE,
-            judged_at__lt=task.tests_changed_at).count()
+            judged_at__lt=task.tests_changed_at).exclude(pk=task.model_solution_id).count()
     return render(request, "teach/task_home.html", {
         "task": task,
         "has_statement": _has_statement(task),
-        "solved": solved,
+        "model": solutions.summary(task),
+        "languages": SubmitForm().fields["language"].choices,
         "outdated": outdated,
         "for_nothing": authoring.points_for_nothing(task),
         "submission_count": task.submissions.count(),
@@ -278,7 +279,7 @@ def _has_statement(task) -> bool:
 
 
 def _can_delete(task) -> bool:
-    return not (task.submissions.exclude(user=task.owner).exists()
+    return not (task.submissions.exclude(user=task.owner).exclude(pk=task.model_solution_id).exists()
                 or task.class_tasks.exists() or task.contest_problems.exists())
 
 
@@ -293,6 +294,20 @@ def task_action(request, code):
         else:
             Problem.objects.filter(pk=task.pk).update(is_public=True)
             messages.success(request, _("The task is now public."))
+            if solutions.summary(task)["state"] != "good":
+                messages.warning(request, _("No solution has passed all its tests yet, so a test "
+                                            "may be wrong. Add a model solution below."))
+    elif action == "solution":
+        form = SubmitForm(request.POST, request.FILES)
+        if form.is_valid():
+            data = form.cleaned_data
+            solutions.use(task, request.user, data["language"], data["source"],
+                          data.get("source_name", ""))
+            messages.success(request, _("The solution is being run on every test."))
+        else:
+            for errors in form.errors.values():
+                for error in errors:
+                    messages.error(request, error)
     elif action == "unpublish":
         Problem.objects.filter(pk=task.pk).update(is_public=False)
         messages.success(request, _("The task is now private. Classes that use it keep it."))
@@ -419,6 +434,7 @@ def _import_upload(request, *, code=None, replace=False):
             raise PackageError(_("this is not a zip file.")) from None
         except (ValueError, TypeError, AttributeError, KeyError, OSError) as exc:
             raise PackageError(f"{type(exc).__name__}: {exc}") from exc
+        solutions.use_from_package(problem, request.user, problem.package_dir)
     for warning in warnings:
         messages.warning(request, warning)
     return problem

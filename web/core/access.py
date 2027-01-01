@@ -66,6 +66,10 @@ def can_view_submission(user, submission) -> bool:
         return False
     if user.pk == submission.user_id or user.is_staff:
         return True
+    # The model solution, when somebody else wrote it for this teacher's task.
+    if submission.problem.model_solution_id == submission.pk \
+            and can_edit_problem(user, submission.problem):
+        return True
     # A running contest stays closed to the student's teacher as well.
     if submission.contest is not None and not submission.contest.has_ended:
         return False

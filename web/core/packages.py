@@ -480,6 +480,7 @@ def import_many(source: Path, owner) -> list[dict]:
     Returns one {"name", "status", "problem", "notes"} each; status is "added",
     "skipped" or "failed".
     """
+    from . import solutions
     from .models import Problem
 
     source = Path(source)
@@ -503,8 +504,13 @@ def import_many(source: Path, owner) -> list[dict]:
             report.append(entry)
             try:
                 code = _code_of(package)
-                if Problem.objects.filter(code=code).exists():
+                existing = Problem.objects.filter(code=code).first()
+                if existing is not None:
                     entry.update(status="skipped", notes=[f"the code {code!r} already exists."])
+                    # Solutions can follow later, for tasks imported without one.
+                    if existing.model_solution is None and package.is_dir() \
+                            and solutions.use_from_package(existing, owner, package):
+                        entry.update(problem=existing, notes=["only its model solution was added."])
                     continue
                 problem, warnings, _notes = import_package(package, replace=False, owner=owner)
             except (PackageError, zipfile.BadZipFile, ValueError, TypeError, AttributeError,
@@ -512,6 +518,7 @@ def import_many(source: Path, owner) -> list[dict]:
                 entry["notes"] = [str(exc) if isinstance(exc, PackageError)
                                   else f"{type(exc).__name__}: {exc}"]
             else:
+                solutions.use_from_package(problem, owner, problem.package_dir)
                 entry.update(status="added", problem=problem, notes=warnings)
         return report
     finally:
