@@ -8,6 +8,7 @@ came second.
     python3 manage.py test core
 """
 
+from io import StringIO
 from datetime import timedelta
 
 from django.contrib.auth.models import User
@@ -1792,3 +1793,14 @@ class GreekTitleTests(TeacherBase):
         used = {tag for p in (settings.REPO_ROOT / "problems").glob("*/problem.json")
                 for tag in json.loads(p.read_text())["tags"]}
         self.assertEqual(used, set(Tag.objects.values_list("slug", flat=True)))
+
+    def test_adding_the_bundled_problems(self):
+        from django.core.management import call_command
+        call_command("addstarters", stdout=StringIO())
+        self.assertEqual(Problem.objects.filter(is_public=True, owner=self.admin).count(), 11)
+        Problem.objects.filter(code="lift").update(
+            title="Mine", title_el="", is_public=False, owner=self.ann)
+        call_command("addstarters", stdout=StringIO())
+        kept = Problem.objects.get(code="lift")
+        self.assertEqual((kept.title, kept.title_el, kept.is_public, kept.owner),
+                         ("Mine", "Ο ανελκυστήρας", False, self.ann))
