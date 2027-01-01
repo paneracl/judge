@@ -34,9 +34,15 @@ class PackageError(Exception):
     """Raised with a human-readable explanation of what is wrong."""
 
 
+# Addresses under /teacher/tasks/ that are pages of their own.
+RESERVED_CODES = {"new", "upload"}
+
+
 def _check_code(code) -> None:
     if not isinstance(code, str) or not re.fullmatch(r"[A-Za-z0-9_-]{1,64}", code):
         raise PackageError("the problem code may contain only letters a-z, digits, - and _.")
+    if code.lower() in RESERVED_CODES:
+        raise PackageError(f"{code!r} cannot be used as a problem code.")
 
 
 # What a teacher's package may ask of the shared judge. Administrators, who can

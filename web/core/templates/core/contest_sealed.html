@@ -4,8 +4,11 @@
 {% block content %}
 <h1>{{ contest.name }}</h1>
 <div class="card">
-  <p>{% translate "The problems are sealed until the contest starts." %}</p>
+  {% if not contest.has_started %}<p>{% translate "The problems are sealed until the contest starts." %}</p>
   <p class="hint">{% blocktranslate with when=contest.start_time|date:"j M Y, H:i" %}Starts {{ when }} (server time).{% endblocktranslate %}</p>
+  {% elif contest.is_running %}<p>{% translate "You will see the problems once you are registered." %}</p>
+  {% else %}<p>{% translate "The problems of this contest are not available." %}</p>{% endif %}
   <p style="margin-top:1rem"><a class="btn" href="{{ contest.get_absolute_url }}">{% translate "Back to the contest" %}</a></p>
 </div>
+{% if not contest.has_started %}{% include "core/_countdown.html" %}{% endif %}
 {% endblock %}

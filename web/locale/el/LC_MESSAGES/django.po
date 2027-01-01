@@ -1290,3 +1290,30 @@ msgstr "Ξεκίνα από την αρχή"
 
 msgid "Draft saved"
 msgstr "Το πρόχειρο αποθηκεύτηκε"
+
+msgid "Starts in"
+msgstr "Αρχίζει σε"
+
+msgid "You will see the problems once you are registered."
+msgstr "Θα δεις τα προβλήματα μόλις εγγραφείς."
+
+msgid "The problems of this contest are not available."
+msgstr "Τα προβλήματα αυτού του διαγωνισμού δεν είναι διαθέσιμα."
+
+msgid "This is not a source file."
+msgstr "Αυτό δεν είναι αρχείο πηγαίου κώδικα."
+
+msgid "Page not found"
+msgstr "Η σελίδα δεν βρέθηκε"
+
+msgid "The address is wrong, or you don't have access to this page."
+msgstr "Η διεύθυνση είναι λάθος ή δεν έχεις πρόσβαση σε αυτή τη σελίδα."
+
+msgid "If it belongs to a class or a contest, sign in first."
+msgstr "Αν ανήκει σε τάξη ή διαγωνισμό, συνδέσου πρώτα."
+
+msgid "This page has expired"
+msgstr "Η σελίδα έληξε"
+
+msgid "You probably signed in or out in another tab. Go back, reload the page and try again."
+msgstr "Μάλλον συνδέθηκες ή αποσυνδέθηκες σε άλλη καρτέλα. Πήγαινε πίσω, ανανέωσε τη σελίδα και δοκίμασε ξανά."

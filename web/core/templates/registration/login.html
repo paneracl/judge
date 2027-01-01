@@ -9,7 +9,7 @@
   <label for="{{ form.username.id_for_label }}">{% translate "Username" %}</label>{{ form.username }}
   <label for="{{ form.password.id_for_label }}">{% translate "Password" %}</label>{{ form.password }}
   <p style="margin-top:1rem"><button type="submit">{% translate "Sign in" %}</button></p>
-  <p class="hint">{% url 'register' as register_url %}{% blocktranslate %}No account? <a href="{{ register_url }}">Create one</a>.{% endblocktranslate %}<br>
+  <p class="hint">{% url 'register' as register_page %}{% if next %}{% with register_url=register_page|add:'?next='|add:next %}{% blocktranslate %}No account? <a href="{{ register_url }}">Create one</a>.{% endblocktranslate %}{% endwith %}{% else %}{% with register_url=register_page %}{% blocktranslate %}No account? <a href="{{ register_url }}">Create one</a>.{% endblocktranslate %}{% endwith %}{% endif %}<br>
     <a href="{% url 'forgot_password' %}">{% translate "Forgot your password?" %}</a></p>
 </form>
 {% endblock %}

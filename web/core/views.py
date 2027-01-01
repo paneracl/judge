@@ -15,6 +15,7 @@ from django.http import Http404, JsonResponse
 from django.shortcuts import get_object_or_404, redirect, render
 from django.urls import reverse, reverse_lazy
 from django.utils import timezone
+from django.utils.http import url_has_allowed_host_and_scheme
 from django.utils.translation import gettext as _
 
 from . import statements as statements_module
@@ -170,7 +171,7 @@ def _save_draft_for(request, problem):
     if request.method != "POST":
         return JsonResponse({"error": "POST required"}, status=405)
     language = request.POST.get("language", "")
-    source = (request.POST.get("source") or "").replace("\r\n", "\n")
+    source = (request.POST.get("source") or "").replace("\r\n", "\n").replace("\0", "")
     if language not in languages.LANGUAGES \
             or len(source.encode("utf-8")) > settings.MAX_SOURCE_BYTES:
         return JsonResponse({"saved": False}, status=400)
@@ -333,13 +334,13 @@ def _run_code_for(request, problem):
     if language not in languages.LANGUAGES:
         return JsonResponse({"status": "error", "message": _("Unknown language.")})
 
-    source = (request.POST.get("source") or "").replace("\r\n", "\n")
+    source = (request.POST.get("source") or "").replace("\r\n", "\n").replace("\0", "")
     if not source.strip():
         return JsonResponse({"status": "error", "message": _("There's no code to run.")})
     if len(source.encode("utf-8")) > settings.MAX_SOURCE_BYTES:
         return JsonResponse({"status": "error", "message": _("Your code is too large.")})
 
-    stdin_text = (request.POST.get("stdin") or "").replace("\r\n", "\n")
+    stdin_text = (request.POST.get("stdin") or "").replace("\r\n", "\n").replace("\0", "")
     # Empty box -> run against the problem's sample input, so a student who
     # just hits Run sees a meaningful result instead of feeding the program
     # nothing. The student can always type their own input to override.
@@ -431,8 +432,13 @@ class SetPasswordView(auth_views.PasswordResetConfirmView):
 
 
 def register(request):
+    # Where they were going when they found out they need an account.
+    target = request.POST.get("next") or request.GET.get("next") or ""
+    if not url_has_allowed_host_and_scheme(target, {request.get_host()},
+                                           require_https=request.is_secure()):
+        target = ""
     if request.user.is_authenticated:
-        return redirect("problem_list")
+        return redirect(target or "problem_list")
     form = RegisterForm(request.POST or None)
     if request.method == "POST" and form.is_valid():
         user = form.save()
@@ -441,5 +447,5 @@ def register(request):
         # into the login form; without this, every sign-up is a 500.
         login(request, user, backend="django.contrib.auth.backends.ModelBackend")
         messages.success(request, _("Welcome. Your account is ready."))
-        return redirect("problem_list")
-    return render(request, "registration/register.html", {"form": form})
+        return redirect(target or "problem_list")
+    return render(request, "registration/register.html", {"form": form, "next": target})

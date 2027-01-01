@@ -58,7 +58,7 @@
 
 {% if recent %}
 <h2>{% translate "Your submissions for this problem" %}</h2>
-<table>
+<div class="wide"><table>
   <thead><tr><th>{% translate "When" %}</th><th>{% translate "Verdict" %}</th><th class="num">{% translate "Score" %}</th>{% if can_submit %}<th></th>{% endif %}</tr></thead>
   <tbody>
   {% for s in recent %}
@@ -72,7 +72,7 @@
     </tr>
   {% endfor %}
   </tbody>
-</table>
+</table></div>
 {% endif %}
 
 {% if contest.is_running %}

@@ -202,6 +202,10 @@ class Contest(models.Model):
         return max(0, int((self.end_time - timezone.now()).total_seconds()))
 
     @property
+    def seconds_to_start(self) -> int:
+        return max(0, int((self.start_time - timezone.now()).total_seconds()))
+
+    @property
     def status_label(self) -> str:
         if not self.has_started:
             return gettext("Not started")

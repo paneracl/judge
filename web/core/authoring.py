@@ -148,10 +148,15 @@ def save_groups(problem, groups: list[Group]) -> list[str]:
             subtasks.append({"index": index, "points": group.points,
                              "aggregation": group.aggregation, "tests": names})
         spec["subtasks"] = subtasks
-        spec.update(code=problem.code, title=problem.title, title_el=problem.title_el)
+        # From the site, not from the old file: an administrator may have changed
+        # the tags there, and the import below would put the old ones back.
+        spec.update(code=problem.code, title=problem.title, title_el=problem.title_el,
+                    tags=[tag.slug for tag in problem.tags.all()])
         (root / "problem.json").write_text(
             json.dumps(spec, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
-        _, warnings, _ = import_package(root, code=problem.code, limited=True)
+        # Not `limited`: the limits in the file were checked when they were set,
+        # and may have been raised for this task by an administrator.
+        _, warnings, _ = import_package(root, code=problem.code)
         # Statement files travel with the package but the site's own text wins;
         # saying so after every save would only confuse.
         return [w for w in warnings if not w.startswith("statement")]

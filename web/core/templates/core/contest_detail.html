@@ -17,9 +17,13 @@
 </div>
 {% endif %}
 
+{% if not contest.has_started %}{% include "core/_countdown.html" %}{% endif %}
+
 {% if contest.description %}<div class="card">{{ contest.description|safe }}</div>{% endif %}
 
-{% if user.is_authenticated and not registered and not contest.has_ended %}
+{% if user.is_authenticated and not registered and not contest.has_ended and not contest.open_registration and not user.is_staff %}
+<div class="card">{% translate "Registration for this contest is by invitation. Ask your teacher to add you." %}</div>
+{% elif user.is_authenticated and not registered and not contest.has_ended %}
 <form method="post" action="{% url 'contest_register' contest.slug %}" class="card">
   {% csrf_token %}
   <p style="margin:0 0 .7rem">{% blocktranslate trimmed %}You are not registered. Submissions only count towards
@@ -27,7 +31,7 @@
   <button type="submit">{% translate "Register for this contest" %}</button>
 </form>
 {% elif not user.is_authenticated %}
-{% url 'login' as login_url %}<div class="card">{% blocktranslate %}<a href="{{ login_url }}">Sign in</a> to register.{% endblocktranslate %}</div>
+{% url 'login' as login_page %}{% with login_url=login_page|add:"?next="|add:request.path %}<div class="card">{% blocktranslate %}<a href="{{ login_url }}">Sign in</a> to register.{% endblocktranslate %}</div>{% endwith %}
 {% endif %}
 
 <h2>{% translate "Problems" %}</h2>
@@ -47,7 +51,7 @@
 </table>
 <p class="sub" style="margin-top:1rem"><a href="{% url 'contest_scoreboard' contest.slug %}">{% translate "Scoreboard" %} →</a></p>
 {% else %}
-<p class="empty">{% translate "The problems appear when the contest starts." %}</p>
+<p class="empty">{% if not contest.has_started %}{% translate "The problems appear when the contest starts." %}{% elif contest.is_running %}{% translate "You will see the problems once you are registered." %}{% else %}{% translate "The problems of this contest are not available." %}{% endif %}</p>
 {% endif %}
 
 {% if contest.is_running %}

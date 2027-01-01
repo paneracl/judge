@@ -58,6 +58,8 @@ class SubmitForm(forms.Form):
                     raise forms.ValidationError(
                         _("Could not read the file as UTF-8 text. If you saved it "
                           "from a Windows editor, choose UTF-8 encoding.")) from None
+            if "\0" in source:
+                raise forms.ValidationError(_("This is not a source file."))
             guessed = languages.guess_from_filename(upload.name)
             if guessed and not self.data.get("language_explicit"):
                 data["language"] = guessed

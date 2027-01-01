@@ -4,7 +4,7 @@
 {% block content %}
 <h1>{% translate "Submissions" %}</h1>
 <p class="sub">{% if user.is_staff %}{% translate "All users." %}{% else %}{% translate "Yours only." %}{% endif %}</p>
-<table>
+<div class="wide"><table>
   <thead><tr>
     <th>#</th><th>{% translate "When" %}</th>{% if user.is_staff %}<th>{% translate "User" %}</th>{% endif %}
     <th>{% translate "Problem" %}</th><th class="hide-sm">{% translate "Lang" %}</th><th>{% translate "Verdict" %}</th><th class="num">{% translate "Score" %}</th>
@@ -25,7 +25,7 @@
     <tr><td colspan="7" class="empty">{% translate "Nothing submitted yet." %}</td></tr>
   {% endfor %}
   </tbody>
-</table>
+</table></div>
 {% if page.has_other_pages %}
 <p class="sub" style="margin-top:1rem">
   {% if page.has_previous %}<a href="?page={{ page.previous_page_number }}">← {% translate "newer" %}</a>{% endif %}

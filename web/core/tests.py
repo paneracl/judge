@@ -1804,3 +1804,163 @@ class GreekTitleTests(TeacherBase):
         kept = Problem.objects.get(code="lift")
         self.assertEqual((kept.title, kept.title_el, kept.is_public, kept.owner),
                          ("Mine", "Ο ανελκυστήρας", False, self.ann))
+
+
+class AuditTests(TeacherBase):
+    """Faults found by walking through the site as each kind of user."""
+
+    def change_in_admin(self, task, **changes):
+        url = f"/admin/core/problem/{task.pk}/change/"
+        form = self.as_(self.admin).get(url).context["adminform"].form
+        data = {name: form[name].value() for name in form.fields}
+        data["tags"] = [tag.pk for tag in task.tags.all()]
+        data.update(changes, **{"statements-TOTAL_FORMS": "0", "statements-INITIAL_FORMS": "0"})
+        data = {k: v for k, v in data.items() if v not in (None, False)}
+        page = self.client.post(url, data)
+        self.assertEqual(page.status_code, 302, getattr(page, "context", None)
+                         and page.context["adminform"].form.errors)
+        task.refresh_from_db()
+
+    def contest(self, start, end, **fields):
+        now = timezone.now()
+        contest = Contest.objects.create(name="C", slug="c", start_time=now + timedelta(hours=start),
+                                         end_time=now + timedelta(hours=end), **fields)
+        ContestProblem.objects.create(contest=contest, problem=self.task(self.ann), label="A")
+        return contest
+
+    def test_two_hundred_tests_fit_in_the_form(self):
+        from django.conf import settings
+        task = self.task(self.ann)
+        self.save_tests(task.code, [("100", "min", [(str(n), "1") for n in range(200)])])
+        task.refresh_from_db()
+        self.assertEqual(task.test_count, 200)
+        self.assertGreater(settings.DATA_UPLOAD_MAX_MEMORY_SIZE, 200 * 3 * 20_000)
+
+    def test_zero_bytes(self):
+        from django.core.files.uploadedfile import SimpleUploadedFile
+        from django.db import DataError
+        from core.middleware import NulByteMiddleware
+        from core.models import Draft
+        self.task(self.ann, is_public=True)
+        page = self.as_(self.s1).post("/problems/square/submit/", {
+            "language": "py3", "source": "", "upload": SimpleUploadedFile("a.py", b"print(1)\0")})
+        self.assertContains(page, "not a source file")
+        self.client.post("/problems/square/draft/", {"language": "py3", "source": "print(1)\0"})
+        self.assertEqual(Draft.objects.get().source, "print(1)")
+        handle = NulByteMiddleware(None).process_exception
+        self.assertEqual(handle(None, DataError("text cannot contain NUL")).status_code, 400)
+        self.assertIsNone(handle(None, DataError("something else")))
+
+    def test_raised_limit_does_not_block_the_teacher(self):
+        task = self.task(self.ann)
+        self.change_in_admin(task, time_limit="15")
+        self.as_(self.ann)
+        self.save_tests(task.code, [("100", "min", [("1", "1")])])
+        task.refresh_from_db()
+        self.assertEqual((task.test_count, task.time_limit), (1, 15))
+
+    def test_tags_chosen_in_the_admin_survive_new_tests(self):
+        from core import authoring
+        from core.models import Tag
+        task, tag = self.task(self.ann), Tag.objects.get(slug="sorting")
+        self.change_in_admin(task, tags=[tag.pk])
+        self.assertEqual(authoring.read_spec(task)["tags"], ["sorting"])
+        self.as_(self.ann)
+        self.save_tests(task.code, [("100", "min", [("1", "1")])])
+        self.assertEqual(list(task.tags.all()), [tag])
+
+    def test_admin_changes_offer_a_regrade(self):
+        task = self.task(self.ann)
+        Problem.objects.update(tests_changed_at=None)
+        self.change_in_admin(task, title="Only the title")
+        self.assertIsNone(task.tests_changed_at)
+        self.change_in_admin(task, time_limit="2")
+        self.assertIsNotNone(task.tests_changed_at)
+        Problem.objects.update(tests_changed_at=None)
+        self.client.post(f"/admin/core/problem/{task.pk}/subtasks/", {
+            "subtasks-TOTAL_FORMS": 1, "subtasks-INITIAL_FORMS": 1,
+            "subtasks-0-original_index": 1, "subtasks-0-index": 1,
+            "subtasks-0-points": 50, "subtasks-0-aggregation": "min"})
+        task.refresh_from_db()
+        self.assertEqual(task.max_score, 50)
+        self.assertIsNotNone(task.tests_changed_at)
+
+    def test_deleting_in_the_admin_removes_the_files(self):
+        one, two = self.task(self.ann), self.task(self.ann, title="Cube")
+        folders = one.package_dir, two.package_dir
+        self.as_(self.admin).post(f"/admin/core/problem/{one.pk}/delete/", {"post": "yes"})
+        self.client.post("/admin/core/problem/", {
+            "action": "delete_selected", "_selected_action": two.pk, "post": "yes"})
+        self.assertFalse(Problem.objects.exists())
+        self.assertFalse(any(folder.exists() for folder in folders))
+
+    def test_codes_that_are_pages(self):
+        from core.packages import PackageError, _check_code
+        for code in ("new", "Upload"):
+            with self.assertRaises(PackageError):
+                _check_code(code)
+        _check_code("newton")
+
+    def test_unlisted_contest(self):
+        self.contest(-1, 1)
+        self.assertNotContains(self.as_(self.s1).get("/contests/"), "/contests/c/")
+        self.assertContains(self.client.get("/contests/c/"), "once you are registered")
+        self.client.post("/contests/c/register/")
+        self.assertContains(self.client.get("/contests/c/"), "/contests/c/A/")
+        Contest.objects.update(open_registration=False)
+        self.assertEqual(self.status(self.s1, "/contests/c/"), 200)
+        self.assertEqual(self.status(self.s2, "/contests/c/"), 404)
+        Contest.objects.update(is_listed=True)
+        page = self.as_(self.s2).get("/contests/c/")
+        self.assertContains(page, "by invitation")
+        self.assertNotContains(page, "/register/\"")
+
+    def test_page_counts_down_to_the_start(self):
+        self.contest(1, 2, is_listed=True)
+        for url in ("/contests/c/", "/contests/c/A/"):
+            self.assertContains(self.as_(self.s1).get(url), 'id="to-start"')
+        Contest.objects.update(start_time=timezone.now() - timedelta(hours=1))
+        for url in ("/contests/c/", "/contests/c/A/"):
+            self.assertNotContains(self.client.get(url), 'id="to-start"')
+
+    def test_statement_follows_the_language_of_the_site(self):
+        from core.models import Statement
+        task = self.task(self.ann, is_public=True)
+        Statement.objects.create(problem=task, language="en", body="STATEMENT")
+
+        def shown(language, query=""):
+            self.client.cookies["django_language"] = language
+            return self.client.get("/problems/square/" + query).context["statement"].language
+        self.assertEqual([shown("en"), shown("el")], ["en", "el"])
+        # An explicit choice lasts until the language of the site changes.
+        self.assertEqual([shown("el", "?lang=en"), shown("el"), shown("en")], ["en", "en", "en"])
+        self.assertEqual([shown("en", "?lang=el"), shown("en"), shown("el")], ["el", "el", "el"])
+        Statement.objects.filter(language="en").delete()
+        self.assertEqual(shown("en"), "el")
+
+    def test_back_to_the_page_after_signing_in(self):
+        self.task(self.ann, is_public=True)
+        self.client.logout()
+        self.assertContains(self.client.get("/problems/square/"), "/accounts/login/?next=/problems/square/")
+        self.assertContains(self.client.get("/accounts/login/?next=/classes/"),
+                            "/accounts/register/?next=/classes/")
+        new = {"username": "fresh", "password1": "Zx9-rehearse", "password2": "Zx9-rehearse"}
+        page = self.client.post("/accounts/register/", {**new, "next": "/classes/"})
+        self.assertEqual(page.url, "/classes/")
+        self.client.logout()
+        page = self.client.post("/accounts/register/", {
+            **new, "username": "fresh2", "next": "https://evil.example/"})
+        self.assertEqual(page.url, "/")
+
+    def test_error_pages(self):
+        from django.template.loader import render_to_string
+        from django.test import Client
+        for user in (None, self.s1):
+            client = self.as_(user)
+            client.cookies["django_language"] = "el"
+            page = client.get("/nothing/")
+            self.assertEqual(page.status_code, 404)
+            self.assertIn("σελίδα", page.content.decode())
+        page = Client(enforce_csrf_checks=True).post("/accounts/login/", {"username": "x"})
+        self.assertContains(page, "expired", status_code=403)
+        self.assertIn("Something went wrong", render_to_string("500.html"))

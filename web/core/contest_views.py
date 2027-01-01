@@ -24,9 +24,9 @@ from .views import _sample_input_for, _save_draft_for, with_score_visibility
 def _get_contest(slug, user) -> Contest:
     contest = get_object_or_404(Contest, slug=slug)
     if not contest.is_listed and not (user.is_authenticated and user.is_staff):
-        # Unlisted contests are still reachable by direct link for people who
-        # were given it; only the listing is hidden.
-        if not contest.is_registered(user):
+        # Not on the list, but whoever has the link can open it and register.
+        # By invitation only, it exists just for those already added.
+        if not contest.open_registration and not contest.is_registered(user):
             raise Http404
     return contest
 

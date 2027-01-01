@@ -6,6 +6,7 @@
 <p class="sub">{% translate "Pick a username you'll recognise on a scoreboard." %}</p>
 <form method="post" class="card" style="max-width:460px">
   {% csrf_token %}
+  {% if next %}<input type="hidden" name="next" value="{{ next }}">{% endif %}
   {% for field in form %}
     <label for="{{ field.id_for_label }}">{{ field.label }}</label>
     {{ field }}

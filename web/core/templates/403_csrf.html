@@ -1,0 +1,9 @@
+{% extends "core/base.html" %}
+{% load i18n %}
+{% block title %}{% translate "This page has expired" %}{% endblock %}
+{% block content %}
+<h1>{% translate "This page has expired" %}</h1>
+<div class="card">
+  <p style="margin:0">{% translate "You probably signed in or out in another tab. Go back, reload the page and try again." %}</p>
+</div>
+{% endblock %}

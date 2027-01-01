@@ -67,6 +67,7 @@ MIDDLEWARE = [
     "whitenoise.middleware.WhiteNoiseMiddleware",
     "django.contrib.sessions.middleware.SessionMiddleware",
     "core.middleware.CookieLocaleMiddleware",
+    "core.middleware.NulByteMiddleware",
     "django.middleware.common.CommonMiddleware",
     "django.middleware.csrf.CsrfViewMiddleware",
     "django.contrib.auth.middleware.AuthenticationMiddleware",
@@ -178,6 +179,11 @@ if (not DEBUG and OJ_SANDBOX == "rlimit"
         "OJ_ALLOW_UNSAFE_SANDBOX=1.")
 
 # Submission source size cap, bytes.
+# The test editor sends five fields per test and the text of every test; 200
+# tests must fit. Django's own limits are 1000 fields and 2.5 MB.
+DATA_UPLOAD_MAX_NUMBER_FIELDS = 5000
+DATA_UPLOAD_MAX_MEMORY_SIZE = 16 * 1024 * 1024
+
 MAX_SOURCE_BYTES = int(os.environ.get("OJ_MAX_SOURCE_BYTES", 128 * 1024))
 
 # Seconds a user must wait between submissions.

@@ -1,0 +1,21 @@
+{% load i18n %}{# Counts down to the start, then opens the contest by itself. #}
+<div class="card" style="display:flex;align-items:baseline;gap:1rem;flex-wrap:wrap">
+  <span style="font-size:.78rem;text-transform:uppercase;letter-spacing:.06em;color:var(--muted)">{% translate "Starts in" %}</span>
+  <span class="total" id="to-start" data-left="{{ contest.seconds_to_start }}">—</span>
+</div>
+<script>
+(function () {
+  var el = document.getElementById("to-start");
+  var until = performance.now() + (parseInt(el.dataset.left, 10) + 1) * 1000;
+  // Not everyone in the same instant: each page waits up to four seconds more.
+  var extra = Math.random() * 4000;
+  function two(n) { return String(n).padStart(2, "0"); }
+  (function tick() {
+    var ms = until - performance.now(), s = Math.max(0, Math.floor(ms / 1000));
+    el.textContent = (s >= 86400 ? Math.floor(s / 86400) + "d " : "")
+      + two(Math.floor(s % 86400 / 3600)) + ":" + two(Math.floor(s % 3600 / 60)) + ":" + two(s % 60);
+    if (ms <= -extra) { location.reload(); return; }
+    setTimeout(tick, 500);
+  })();
+})();
+</script>

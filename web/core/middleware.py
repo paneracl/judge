@@ -7,6 +7,8 @@ the top bar (Django's set_language view, which stores it in a cookie).
 """
 
 from django.conf import settings
+from django.db import DataError
+from django.http import HttpResponseBadRequest
 from django.utils import translation
 
 
@@ -23,3 +25,19 @@ class CookieLocaleMiddleware:
         response = self.get_response(request)
         response.headers.setdefault("Content-Language", language)
         return response
+
+
+class NulByteMiddleware:
+    """PostgreSQL cannot store a zero byte. Nobody types one, but bots send
+    them, and the answer should be "bad request", not a crash."""
+
+    def __init__(self, get_response):
+        self.get_response = get_response
+
+    def __call__(self, request):
+        return self.get_response(request)
+
+    def process_exception(self, request, exception):
+        if isinstance(exception, DataError) and "NUL" in str(exception):
+            return HttpResponseBadRequest("Bad request")
+        return None

@@ -35,9 +35,13 @@
     dmath: function (ta) { surround(ta, "\n$$\n", "\n$$\n", "\\sum_{i=1}^{n} a_i"); },
     table: function (ta) {
       surround(ta, "", "", "");
-      var t = "\n| A | B |\n|---|---|\n| 1 | 2 |\n";
-      var s = ta.selectionStart;
-      ta.value = ta.value.slice(0, s) + t + ta.value.slice(s);
+      var s = ta.selectionStart, before = ta.value.slice(0, s), after = ta.value.slice(s);
+      // A table needs an empty line above it, and takes the next line as one
+      // of its rows unless there is an empty line below it too.
+      var t = (!before || /\n\n$/.test(before) ? "" : /\n$/.test(before) ? "\n" : "\n\n")
+        + "| A | B |\n|---|---|\n| 1 | 2 |\n"
+        + (/^(\n|$)/.test(after) ? "" : "\n");
+      ta.value = before + t + after;
       ta.focus(); ta.selectionStart = ta.selectionEnd = s + t.length;
     }
   };

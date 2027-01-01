@@ -12,6 +12,7 @@ from django.forms import formset_factory
 from django.http import HttpResponseRedirect
 from django.shortcuts import get_object_or_404, render
 from django.urls import path, reverse
+from django.utils import timezone
 from django.utils.encoding import force_bytes
 from django.utils.html import format_html
 from django.utils.http import urlsafe_base64_encode
@@ -197,6 +198,32 @@ class ProblemAdmin(admin.ModelAdmin):
         obj.subtask_count = subtask_count
         obj.test_count = test_count
 
+        if change and {"time_limit", "memory_limit_mb", "checker_type"} & set(form.changed_data):
+            self._grading_changed(obj)
+
+    def save_related(self, request, form, formsets, change):
+        """Tags are saved here, after save_model; copy them to the package too."""
+        super().save_related(request, form, formsets, change)
+        spec = self._read_spec(form.instance)
+        spec["tags"] = [tag.slug for tag in form.instance.tags.all()]
+        self._write_spec(form.instance, spec)
+
+    @staticmethod
+    def _grading_changed(problem) -> None:
+        """Older scores are now out of date; the task page offers a regrade."""
+        Problem.objects.filter(pk=problem.pk).update(tests_changed_at=timezone.now())
+
+    def delete_model(self, request, obj):
+        folder = obj.package_dir
+        super().delete_model(request, obj)
+        shutil.rmtree(folder, ignore_errors=True)
+
+    def delete_queryset(self, request, queryset):
+        folders = [problem.package_dir for problem in queryset]
+        super().delete_queryset(request, queryset)
+        for folder in folders:
+            shutil.rmtree(folder, ignore_errors=True)
+
     def response_add(self, request, obj, post_url_continue=None):
         if "_continue" not in request.POST and "_addanother" not in request.POST:
             self.message_user(
@@ -330,6 +357,7 @@ class ProblemAdmin(admin.ModelAdmin):
                     subtask["tests"] = memberships[int(subtask["index"])]
 
                 spec["code"] = problem.code
+                spec["tags"] = [tag.slug for tag in problem.tags.all()]
                 spec["title"] = problem.title
                 self._write_spec(problem, spec)
 
@@ -426,6 +454,7 @@ class ProblemAdmin(admin.ModelAdmin):
                 spec["code"] = problem.code
                 spec["title"] = problem.title
                 self._write_spec(problem, spec)
+                self._grading_changed(problem)
                 max_score, subtask_count, test_count = self._cached_stats(spec)
                 Problem.objects.filter(pk=problem.pk).update(
                     max_score=max_score,
