@@ -16,7 +16,7 @@ from functools import wraps
 from django.contrib.auth.decorators import login_required
 from django.http import Http404
 
-from .models import ClassMember, ClassTask, Teacher
+from .models import ClassMember, ClassTask, Contest, Teacher
 
 
 def is_admin(user) -> bool:
@@ -47,6 +47,14 @@ def can_view_problem(user, problem) -> bool:
     tasks = ClassTask.objects.filter(problem=problem)
     return (tasks.filter(classroom__members__student=user).exists()
             or (is_teacher(user) and tasks.filter(classroom__teacher=user).exists()))
+
+
+def can_view_statement(user, problem) -> bool:
+    """Read it anywhere: on its own page or in a contest. For its pictures,
+    which have one address for both."""
+    return can_view_problem(user, problem) or any(
+        contest.can_see_problems(user)
+        for contest in Contest.objects.filter(contest_problems__problem=problem))
 
 
 def can_manage_class(user, classroom) -> bool:

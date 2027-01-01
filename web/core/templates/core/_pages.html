@@ -1,0 +1,6 @@
+{% load i18n %}{% if page.has_other_pages %}<nav class="pages" aria-label="{% translate 'Pages' %}">
+  {% if page.has_previous %}<a href="{% querystring page=page.previous_page_number %}" rel="prev" aria-label="{% translate 'Previous page' %}">←</a>{% endif %}
+  {% for n in page.numbers %}{% if n == page.number %}<strong aria-current="page">{{ n }}</strong>{% elif n == page.paginator.ELLIPSIS %}<span>{{ n }}</span>{% else %}<a href="{% querystring page=n %}">{{ n }}</a>{% endif %}{% endfor %}
+  {% if page.has_next %}<a href="{% querystring page=page.next_page_number %}" rel="next" aria-label="{% translate 'Next page' %}">→</a>{% endif %}
+  <span class="hint">{% blocktranslate with a=page.start_index b=page.end_index n=page.paginator.count %}{{ a }}–{{ b }} of {{ n }}{% endblocktranslate %}</span>
+</nav>{% endif %}

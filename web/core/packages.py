@@ -29,13 +29,15 @@ from django.utils import timezone
 
 from judge.checkers import CHECKERS
 
+from . import pictures
+
 
 class PackageError(Exception):
     """Raised with a human-readable explanation of what is wrong."""
 
 
 # Addresses under /teacher/tasks/ that are pages of their own.
-RESERVED_CODES = {"new", "upload"}
+RESERVED_CODES = {"new", "upload", "bulk"}
 
 
 def _check_code(code) -> None:
@@ -144,6 +146,12 @@ def _validate(root: Path) -> dict:
                 raise PackageError(f"test {name}.in has no matching {name}.ans")
             seen.add(name)
 
+    for picture in (root / "images").glob("*"):
+        if not pictures.NAME_RE.fullmatch(picture.name) \
+                or pictures.kind(picture.read_bytes()[:16]) is None:
+            raise PackageError(f"images/{picture.name}: pictures must be PNG, JPG, GIF or WebP, "
+                               "named with small Latin letters, digits, - and _.")
+
     orphans = sorted(available - seen)
     spec["_stats"] = {
         "test_count": len(seen),
@@ -205,6 +213,13 @@ def import_package(archive: Path | str, *, code: str | None = None,
                 if not replace:
                     raise PackageError(f"problem {problem_code!r} already exists.")
                 tests_changed = _fingerprint(target) != _fingerprint(source_root)
+            # A new zip of tests should not cost the statement its pictures.
+            kept = target / "images"
+            if kept.is_dir() and not (source_root / "images").exists():
+                if archive.is_dir():            # not ours to change
+                    shutil.copytree(source_root, staging / "with-pictures")
+                    source_root = staging / "with-pictures"
+                shutil.copytree(kept, source_root / "images")
             _install(source_root, target)
 
         problem, _created = Problem.objects.update_or_create(
@@ -386,3 +401,115 @@ def _import_statements(problem, package_dir: Path) -> list[str]:
         notes.append(f"imported {filename}.")
 
     return warnings, notes
+
+
+# --- a zip with nothing but tests ----------------------------------------------
+
+def loose_tests(archive: Path) -> list[tuple[bytes, bytes]] | None:
+    """(input, expected output) pairs from a zip without a problem.json.
+
+    Knows 01.in with 01.ans or 01.out, HackerRank's input/input00.txt with
+    output/output00.txt, and equal names in folders input and output. None if
+    the zip has a problem.json, which makes it a full package.
+    """
+    with zipfile.ZipFile(archive) as zf:
+        files = [m for m in zf.infolist() if not m.is_dir()
+                 and not m.filename.startswith("__MACOSX/")
+                 and not Path(m.filename).name.startswith(".")]
+        if any(Path(m.filename).name == "problem.json" for m in files):
+            return None
+        if len(files) > MAX_FILES or sum(m.file_size for m in files) > MAX_UNPACKED_BYTES:
+            raise PackageError("the package is too large.")
+        given, expected, other = {}, {}, []
+        for member in files:
+            path = Path(member.filename)
+            stem, suffix, parent = path.stem.lower(), path.suffix.lower(), path.parent.name.lower()
+            named = re.fullmatch(r"(input|output)[_-]?(\w+)", stem)
+            if suffix == ".in":
+                given[stem] = member
+            elif suffix in (".ans", ".out", ".sol"):
+                expected[stem] = member
+            elif named:
+                (given if named[1] == "input" else expected)[named[2]] = member
+            elif parent in ("input", "in", "inputs"):
+                given[stem] = member
+            elif parent in ("output", "out", "outputs"):
+                expected[stem] = member
+            else:
+                other.append(path.name)
+        alone = sorted(given.keys() ^ expected.keys())
+        if not given or alone:
+            raise PackageError("no tests were recognised. Use 01.in with 01.ans, or "
+                               "input00.txt with output00.txt." if not given else
+                               f"tests without a partner file: {', '.join(alone[:8])}")
+        if len(given) > MAX_TESTS:
+            raise PackageError(f"at most {MAX_TESTS} tests are allowed.")
+
+        def natural(key):
+            return [int(part) if part.isdigit() else part for part in re.split(r"(\d+)", key)]
+        return [(zf.read(given[key]), zf.read(expected[key]))
+                for key in sorted(given, key=natural)]
+
+
+# --- many packages at once -------------------------------------------------------
+
+MAX_BULK_BYTES = 2 * 1024 * 1024 * 1024
+
+
+def import_many(source: Path, owner) -> list[dict]:
+    """Import every package in a folder or zip, as private problems.
+
+    A package is a folder with a problem.json or a zip of its own. A code that
+    exists is skipped, never replaced. One bad package does not stop the rest.
+    Returns one {"name", "status", "problem", "notes"} each; status is "added",
+    "skipped" or "failed".
+    """
+    from .models import Problem
+
+    source = Path(source)
+    staging = Path(tempfile.mkdtemp(prefix="oj-bulk-"))
+    report = []
+    try:
+        root = source
+        if source.is_file():
+            with zipfile.ZipFile(source) as zf:
+                if sum(m.file_size for m in zf.infolist()) > MAX_BULK_BYTES:
+                    raise PackageError("the zip is too large. Split it into smaller ones.")
+                _safe_extract(zf, staging)
+            root = staging
+        found = sorted({p.parent for p in root.rglob("problem.json")}
+                       | {p for p in root.rglob("*.zip") if "__MACOSX" not in p.parts})
+        if not found:
+            raise PackageError("there are no problem packages in it.")
+        for package in found:
+            name = str(package.relative_to(root)) if package != root else source.stem
+            entry = {"name": name, "status": "failed", "problem": None, "notes": []}
+            report.append(entry)
+            try:
+                code = _code_of(package)
+                if Problem.objects.filter(code=code).exists():
+                    entry.update(status="skipped", notes=[f"the code {code!r} already exists."])
+                    continue
+                problem, warnings, _notes = import_package(package, replace=False, owner=owner)
+            except (PackageError, zipfile.BadZipFile, ValueError, TypeError, AttributeError,
+                    KeyError, OSError) as exc:
+                entry["notes"] = [str(exc) if isinstance(exc, PackageError)
+                                  else f"{type(exc).__name__}: {exc}"]
+            else:
+                entry.update(status="added", problem=problem, notes=warnings)
+        return report
+    finally:
+        shutil.rmtree(staging, ignore_errors=True)
+
+
+def _code_of(package: Path) -> str:
+    if package.is_dir():
+        text = (package / "problem.json").read_bytes()
+    else:
+        with zipfile.ZipFile(package) as zf:
+            inside = sorted((n for n in zf.namelist() if Path(n).name == "problem.json"), key=len)
+            if not inside:
+                raise PackageError("problem.json not found.")
+            text = zf.read(inside[0])
+    spec = json.loads(text.decode("utf-8-sig"))
+    return str(spec.get("code", "")) if isinstance(spec, dict) else ""

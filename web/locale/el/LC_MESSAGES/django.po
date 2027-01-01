@@ -1317,3 +1317,117 @@ msgstr "Η σελίδα έληξε"
 
 msgid "You probably signed in or out in another tab. Go back, reload the page and try again."
 msgstr "Μάλλον συνδέθηκες ή αποσυνδέθηκες σε άλλη καρτέλα. Πήγαινε πίσω, ανανέωσε τη σελίδα και δοκίμασε ξανά."
+
+msgid "%(name)s is too large. A picture may be up to 2 MB."
+msgstr "Το αρχείο %(name)s είναι πολύ μεγάλο. Μια εικόνα μπορεί να είναι μέχρι 2 MB."
+
+msgid "%(name)s is not a PNG, JPG, GIF or WebP picture."
+msgstr "Το αρχείο %(name)s δεν είναι εικόνα PNG, JPG, GIF ή WebP."
+
+msgid "At most %(n)d pictures are allowed."
+msgstr "Επιτρέπονται μέχρι %(n)d εικόνες."
+
+msgid "A PDF may be up to 10 MB."
+msgstr "Ένα PDF μπορεί να είναι μέχρι 10 MB."
+
+msgid "This is not a PDF file."
+msgstr "Αυτό δεν είναι αρχείο PDF."
+
+msgid "The text shows the picture %(name)s, but there is no such picture."
+msgstr "Το κείμενο δείχνει την εικόνα %(name)s, αλλά δεν υπάρχει τέτοια εικόνα."
+
+msgid "Nothing was saved yet. Correct the error below and add the pictures again."
+msgstr "Δεν αποθηκεύτηκε τίποτα ακόμη. Διορθώστε το λάθος παρακάτω και προσθέστε ξανά τις εικόνες."
+
+msgid "The zip held %(n)d tests. They are in one group of 100 points, and the first one is the example."
+msgstr "Το zip είχε %(n)d τεστ. Βρίσκονται σε μία ομάδα των 100 μονάδων και το πρώτο είναι το παράδειγμα."
+
+msgid "Pages"
+msgstr "Σελίδες"
+
+msgid "Previous page"
+msgstr "Προηγούμενη σελίδα"
+
+msgid "Next page"
+msgstr "Επόμενη σελίδα"
+
+msgid "%(a)s–%(b)s of %(n)s"
+msgstr "%(a)s–%(b)s από %(n)s"
+
+msgid "Search by title or code"
+msgstr "Αναζήτηση με τίτλο ή κωδικό"
+
+msgid "Search"
+msgstr "Αναζήτηση"
+
+msgid "No problems match."
+msgstr "Δεν βρέθηκαν προβλήματα."
+
+msgid "No tasks match."
+msgstr "Δεν βρέθηκαν προβλήματα."
+
+msgid "Import many"
+msgstr "Μαζική εισαγωγή"
+
+msgid "Import many tasks"
+msgstr "Μαζική εισαγωγή προβλημάτων"
+
+msgid "One zip with many tasks: a folder for each, with its problem.json, or a zip for each. They all arrive private and belong to you."
+msgstr "Ένα zip με πολλά προβλήματα: ένας φάκελος για το καθένα, με το problem.json του, ή ένα zip για το καθένα. Μπαίνουν όλα ως ιδιωτικά και ανήκουν σε εσάς."
+
+msgid "A task whose code already exists is skipped and stays as it is. Keep each zip to about 100 tasks."
+msgstr "Αν ο κωδικός ενός προβλήματος υπάρχει ήδη, παραλείπεται και μένει όπως είναι. Βάλτε περίπου 100 προβλήματα σε κάθε zip."
+
+msgid "Import"
+msgstr "Εισαγωγή"
+
+msgid "Result"
+msgstr "Αποτέλεσμα"
+
+msgid "Added: %(a)s. Skipped: %(s)s. Failed: %(f)s."
+msgstr "Προστέθηκαν: %(a)s. Παραλείφθηκαν: %(s)s. Απέτυχαν: %(f)s."
+
+msgid "Notes"
+msgstr "Σημειώσεις"
+
+msgid "ADDED"
+msgstr "ΠΡΟΣΤΕΘΗΚΕ"
+
+msgid "SKIPPED"
+msgstr "ΠΑΡΑΛΕΙΦΘΗΚΕ"
+
+msgid "FAILED"
+msgstr "ΑΠΕΤΥΧΕ"
+
+msgid "Add them before you go to another page."
+msgstr "Προσθέστε τα πριν αλλάξετε σελίδα."
+
+msgid "Pictures"
+msgstr "Εικόνες"
+
+msgid "Picture"
+msgstr "Εικόνα"
+
+msgid "Add a picture"
+msgstr "Προσθήκη εικόνας"
+
+msgid "This picture could not be read."
+msgstr "Δεν ήταν δυνατή η ανάγνωση της εικόνας."
+
+msgid "Delete"
+msgstr "Διαγραφή"
+
+msgid "Or add a PDF:"
+msgstr "Ή προσθέστε ένα PDF:"
+
+msgid "Replace the PDF:"
+msgstr "Αντικατάσταση του PDF:"
+
+msgid "Open the PDF"
+msgstr "Άνοιγμα του PDF"
+
+msgid "Upload the tests as a zip"
+msgstr "Μεταφόρτωση των τεστ σε zip"
+
+msgid "The zip can hold only tests, named 01.in and 01.ans or, as on HackerRank, input00.txt and output00.txt. It can also be a whole task with a problem.json."
+msgstr "Το zip μπορεί να έχει μόνο τεστ, με ονόματα 01.in και 01.ans ή, όπως στο HackerRank, input00.txt και output00.txt. Μπορεί επίσης να είναι ολόκληρο πρόβλημα με problem.json."

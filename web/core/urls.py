@@ -13,6 +13,8 @@ urlpatterns = [
     path("problems/<slug:code>/statement/<slug:language>.pdf",
          views.problem_statement_pdf, name="problem_statement_pdf"),
 
+    path("problems/<slug:code>/images/<str:name>", views.problem_image, name="problem_image"),
+
     path("contests/", contest_views.contest_list, name="contest_list"),
     path("contests/<slug:slug>/", contest_views.contest_detail, name="contest_detail"),
     path("contests/<slug:slug>/register/", contest_views.contest_register,
@@ -47,6 +49,7 @@ urlpatterns = [
     path("teacher/invite/<str:token>/", teacher_views.accept_invite, name="teacher_invite"),
     path("teacher/tasks/new/", teacher_views.task_edit, name="task_new"),
     path("teacher/tasks/upload/", teacher_views.task_upload, name="task_upload"),
+    path("teacher/tasks/bulk/", teacher_views.bulk_upload, name="bulk_upload"),
     path("teacher/tasks/<slug:code>/", teacher_views.task_home, name="task_home"),
     path("teacher/tasks/<slug:code>/edit/", teacher_views.task_edit, name="task_edit"),
     path("teacher/tasks/<slug:code>/tests/", teacher_views.task_tests, name="task_tests"),

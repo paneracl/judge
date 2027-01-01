@@ -60,4 +60,7 @@ def serve_pdf(problem, language, request):
     # inline: the browser shows it rather than downloading, which is what a
     # competitor wants mid-contest.
     response["Content-Disposition"] = f'inline; filename="{filename}"'
+    # The statement page shows the PDF in a frame; the site-wide DENY would
+    # leave that frame empty.
+    response["X-Frame-Options"] = "SAMEORIGIN"
     return response

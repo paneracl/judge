@@ -6,7 +6,7 @@
 {% include "teach/_tabs.html" with tab="tasks" %}
 <h1>{% if task %}{% translate "Edit task" %}{% else %}{% translate "New task" %}{% endif %}</h1>
 {% if not task %}<p class="sub">{% translate "Step 1 of 2: the text. The tests come next. The task stays private until you publish it." %}</p>{% endif %}
-<form method="post" data-preview-url="{% url 'statement_preview' %}">
+<form method="post" enctype="multipart/form-data" data-preview-url="{% url 'statement_preview' %}{% if task %}?code={{ task.code }}{% endif %}">
   {% csrf_token %}
   {{ form.non_field_errors }}
   <label for="id_title">{{ form.title.label }}</label>
@@ -16,10 +16,17 @@
   <input type="text" id="id_title_en" name="title_en" maxlength="200" value="{{ form.title_en.value|default_if_none:'' }}">
 
   <label for="id_statement_el">{% translate "Statement in Greek" %}</label>
-  {% include "teach/_md_card.html" with code="el" value=form.statement_el.value label="Ελληνικά" %}
-  <details{% if form.statement_en.value %} open{% endif %} style="margin-top:1rem"><summary>{% translate "Statement in English (optional)" %}</summary>
-    {% include "teach/_md_card.html" with code="en" value=form.statement_en.value label="English" %}
+  {% include "teach/_md_card.html" with code="el" value=form.statement_el.value label="Ελληνικά" pdf_errors=form.pdf_el.errors has_pdf=pdfs.el %}
+  <details{% if form.statement_en.value or pdfs.en or form.pdf_en.errors %} open{% endif %} style="margin-top:1rem"><summary>{% translate "Statement in English (optional)" %}</summary>
+    {% include "teach/_md_card.html" with code="en" value=form.statement_en.value label="English" pdf_errors=form.pdf_en.errors has_pdf=pdfs.en %}
   </details>
+
+  <input type="file" id="picture-files" name="pictures" multiple hidden>
+  <div id="picture-box"{% if not pictures %} hidden{% endif %} data-names="{{ pictures|join:' ' }}" data-bad="{% translate 'This picture could not be read.' %}">
+    <label>{% translate "Pictures" %}</label>
+    <div class="pics">{% for name in pictures %}<figure><img src="{{ task.pictures_url }}{{ name }}" alt=""><div class="mono">{{ name }}</div>
+      <label><input type="checkbox" name="drop_picture" value="{{ name }}"> {% translate "Delete" %}</label></figure>{% endfor %}</div>
+  </div>
 
   <label>{% translate "Topics" %}</label>
   <div class="topics">{{ form.tags }}</div>{{ form.tags.errors }}

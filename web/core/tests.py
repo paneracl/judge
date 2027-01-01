@@ -1370,7 +1370,7 @@ class PermissionTests(TeacherBase):
         room = self.classroom(self.bob)
         url = f"/teacher/classes/{room.pk}/tasks/"
         page = self.as_(self.bob).get(url)
-        self.assertEqual([p.code for p in page.context["library"]], ["pub"])
+        self.assertEqual([p.code for p in page.context["page"]], ["pub"])
         self.client.post(url, {"action": "add", "problem": [private.pk, public.pk, "x", "-1"]})
         self.assertEqual([t.problem for t in ClassTask.objects.all()], [public])
         # Unpublished later: this class keeps it, and can still open it.
@@ -1587,7 +1587,7 @@ class ClassTests(TeacherBase):
         for query, expected in [("", 3), ("q=loop", 1), ("tag=loops", 1), ("level=hard", 1),
                                 ("mine=1", 1), ("level=bogus", 3), ("q=zzz", 0)]:
             page = self.client.get(f"/teacher/classes/{room.pk}/tasks/?{query}")
-            self.assertEqual(len(page.context["library"]), expected, query)
+            self.assertEqual(len(page.context["page"]), expected, query)
 
     def test_account_with_a_class_cannot_vanish_with_it(self):
         from django.db.models import ProtectedError
@@ -1964,3 +1964,270 @@ class AuditTests(TeacherBase):
         page = Client(enforce_csrf_checks=True).post("/accounts/login/", {"username": "x"})
         self.assertContains(page, "expired", status_code=403)
         self.assertIn("Something went wrong", render_to_string("500.html"))
+
+
+PNG = b"\x89PNG\r\n\x1a\n" + b"0" * 40
+PDF = b"%PDF-1.4\n" + b"0" * 40
+
+
+def upload(name, data):
+    from django.core.files.uploadedfile import SimpleUploadedFile
+    return SimpleUploadedFile(name, data)
+
+
+def zipped(files, **options):
+    import io
+    import zipfile
+    data = io.BytesIO()
+    with zipfile.ZipFile(data, "w") as zf:
+        for name, content in files.items():
+            zf.writestr(name, content)
+    return upload("a.zip", data.getvalue())
+
+
+class PictureAndPdfTests(TeacherBase):
+
+    def setUp(self):
+        super().setUp()
+        import tempfile
+        folder = tempfile.TemporaryDirectory()
+        self.addCleanup(folder.cleanup)
+        override = self.settings(MEDIA_ROOT=folder.name)
+        override.enable()
+        self.addCleanup(override.disable)
+
+    def edit(self, task, user=None, **fields):
+        return self.as_(user or self.ann).post(f"/teacher/tasks/{task.code}/edit/", {
+            "title": "Square", "statement_el": "ΕΚΦΩΝΗΣΗ", "time_limit": "1",
+            "memory_limit_mb": "256", **fields}, follow=True)
+
+    def messages(self, page):
+        return " ".join(str(m) for m in page.context["messages"])
+
+    def test_picture_is_stored_shown_and_as_private_as_the_task(self):
+        task = self.task(self.ann)
+        page = self.edit(task, statement_el="![](lock.png)", pictures=[upload("lock.png", PNG)])
+        self.assertEqual(self.messages(page), "Saved.")
+        address = "/problems/square/images/lock.png"
+        self.assertContains(self.client.get("/problems/square/"), f'src="{address}"')
+        self.assertEqual([self.status(u, address) for u in
+                          (self.ann, self.admin, self.bob, self.s1, None)],
+                         [200, 200, 404, 404, 404])
+        self.classroom(self.ann, self.s1, tasks=[task])
+        self.assertEqual(self.status(self.s1, address), 200)
+        response = self.as_(self.ann).get(address)
+        self.assertEqual(response["Content-Type"], "image/png")
+        self.assertEqual(b"".join(response.streaming_content), PNG)
+        # It survives new tests, a new zip and a new code.
+        self.save_tests("square", [("100", "min", [("1", "1")])])
+        self.client.post("/teacher/tasks/square/tests/", {"archive": zipped({
+            "problem.json": '{"code": "x"}', "tests/01.in": "1", "tests/01.ans": "1"})})
+        self.assertEqual(self.client.get(address).status_code, 200)
+        self.assertEqual(self.client.get("/problems/square/images/..%2fproblem.json").status_code, 404)
+
+    def test_picture_in_a_contest(self):
+        task = self.task(self.ann)
+        self.edit(task, statement_el="![](a.png)", pictures=[upload("a.png", PNG)])
+        now = timezone.now()
+        contest = Contest.objects.create(name="C", slug="c", is_listed=True,
+                                         start_time=now + timedelta(hours=1),
+                                         end_time=now + timedelta(hours=2))
+        ContestProblem.objects.create(contest=contest, problem=task, label="A")
+        Participation.objects.create(contest=contest, user=self.s1)
+        address = "/problems/square/images/a.png"
+        self.assertEqual(self.status(self.s1, address), 404)
+        Contest.objects.update(start_time=now - timedelta(hours=1))
+        self.assertEqual([self.status(u, address) for u in (self.s1, self.s2)], [200, 404])
+
+    def test_what_is_not_a_picture(self):
+        from core import pictures
+        task = self.task(self.ann)
+        page = self.edit(task, pictures=[upload("a.png", b"<svg onload=alert(1)>"),
+                                         upload("big.png", PNG + b"0" * pictures.MAX_BYTES),
+                                         upload("Κλειδαριά 1.PNG", PNG)])
+        self.assertIn("a.png is not", self.messages(page))
+        self.assertIn("big.png is too large", self.messages(page))
+        self.assertEqual(pictures.names(task), ["kleidaria-1.png"])
+        page = self.edit(task, statement_el="![](gone.png)", drop_picture=["kleidaria-1.png"])
+        self.assertIn("gone.png", self.messages(page))
+        self.assertEqual(pictures.names(task), [])
+
+    def test_only_own_pictures_get_an_address(self):
+        from core.rendering import render_statement
+        html = render_statement("![](a.png) ![](https://x.org/a.png) ![](images/b.png) ![](../c.png)",
+                                "md", "/P/")
+        for expected in ('src="/P/a.png"', 'src="https://x.org/a.png"', 'src="/P/b.png"', 'src="../c.png"'):
+            self.assertIn(expected, html)
+
+    def test_pdf_statement(self):
+        from core.teacher_views import STATEMENT_TEMPLATE
+        page = self.as_(self.ann).post("/teacher/tasks/new/", {
+            "title": "Έγγραφο", "statement_el": STATEMENT_TEMPLATE["el"].replace("\n", "\r\n"),
+            "time_limit": "1", "memory_limit_mb": "256", "pdf_el": upload("Εκφώνηση.pdf", PDF)})
+        task = Problem.objects.get()
+        self.assertRedirects(page, f"/teacher/tasks/{task.code}/tests/")
+        statement = task.statements.get()
+        self.assertEqual((statement.body, statement.language), ("", "el"))
+        address = f"/problems/{task.code}/statement/el.pdf"
+        response = self.client.get(address)
+        self.assertEqual(response["X-Frame-Options"], "SAMEORIGIN")
+        self.assertEqual(b"".join(response.streaming_content), PDF)
+        self.assertEqual([self.status(u, address) for u in (self.bob, self.s1)], [404, 404])
+        # Replace it, keep it, delete it.
+        path = statement.pdf.path
+        self.edit(task, statement_el="", pdf_el=upload("b.pdf", PDF + b"NEW"))
+        self.edit(task, statement_el="TEXT")
+        statement.refresh_from_db()
+        self.assertTrue(statement.pdf.read().endswith(b"NEW"))
+        statement.pdf.close()
+        self.edit(task, statement_el="TEXT", drop_pdf_el="1")
+        statement.refresh_from_db()
+        self.assertFalse(statement.pdf)
+        import os
+        self.assertFalse(os.path.exists(path))
+
+    def test_false_pdf(self):
+        task = self.task(self.ann)
+        page = self.edit(task, pdf_en=upload("a.pdf", b"MZ not a pdf"), pictures=[upload("a.png", PNG)])
+        self.assertContains(page, "not a PDF")
+        self.assertIn("add the pictures again", self.messages(page))
+        self.assertFalse(task.statements.filter(language="en").exists())
+
+
+class TestZipTests(TeacherBase):
+
+    def send(self, task, files):
+        return self.as_(self.ann).post(f"/teacher/tasks/{task.code}/tests/",
+                                       {"archive": zipped(files)}, follow=True)
+
+    def stored(self, task):
+        from core import authoring
+        return [(t.input, t.output) for g in authoring.load_groups(task) for t in g.tests]
+
+    def test_known_layouts(self):
+        task = self.task(self.ann)
+        want = [("a\n", "1"), ("b", "2"), ("c", "3")]
+        for files in (
+            {"input/input00.txt": "a\r\n", "output/output00.txt": "1", "input/input2.txt": "b",
+             "output/output2.txt": "2", "input/input10.txt": "c", "output/output10.txt": "3",
+             "__MACOSX/input/._input00.txt": "junk"},
+            {"01.in": "a\n", "01.ans": "1", "02.in": "b", "02.out": "2", "03.in": "c", "03.ans": "3"},
+            {"t/input/1.txt": "a\n", "t/output/1.txt": "1", "t/input/2.txt": "b",
+             "t/output/2.txt": "2", "t/input/3.txt": "c", "t/output/3.txt": "3"}):
+            with self.subTest(files=list(files)):
+                self.save_tests("square", [("100", "min", [("old", "old")])])
+                page = self.send(task, files)
+                self.assertContains(page, "held 3 tests")
+                self.assertEqual(self.stored(task), want)
+        task.refresh_from_db()
+        self.assertEqual((task.title, task.test_count, task.max_score), ("Square", 3, 100))
+
+    def test_bad_ones_change_nothing(self):
+        task = self.task(self.ann)
+        before = self.stored(task)
+        for files, why in (({"01.in": "a"}, "without a partner"), ({"readme.txt": "a"}, "no tests"),
+                           ({}, "no tests")):
+            self.assertContains(self.send(task, files), why)
+        page = self.client.post("/teacher/tasks/square/tests/", {"archive": upload("a.zip", b"x")})
+        self.assertContains(page, "not a zip")
+        self.assertEqual(self.stored(task), before)
+
+
+class ManyTasksTests(TeacherBase):
+
+    def make(self, count, **fields):
+        Problem.objects.bulk_create([Problem(code=f"t{n:03d}", title=f"Task {n:03d}", test_count=1,
+                                             **fields) for n in range(count)])
+
+    def codes(self, page):
+        return [p.code for p in page.context["page"]]
+
+    def test_fifteen_to_a_page_everywhere(self):
+        self.make(40, is_public=True, owner=self.ann)
+        room = self.classroom(self.ann)
+        for user, url in ((None, "/"), (self.ann, "/teacher/"),
+                          (self.ann, f"/teacher/classes/{room.pk}/tasks/")):
+            with self.subTest(url=url):
+                client, seen = self.as_(user), []
+                for number in (1, 2, 3):
+                    seen.append(self.codes(client.get(url, {"page": number})))
+                self.assertEqual([len(s) for s in seen], [15, 15, 10])
+                self.assertEqual(len(set(sum(seen, []))), 40)
+                self.assertEqual(self.codes(client.get(url, {"page": "junk"})), seen[0])
+                self.assertContains(client.get(url), "1–15 of 40")
+
+    def test_search(self):
+        self.make(20, is_public=True)
+        Problem.objects.filter(code="t007").update(title="Lock", title_el="Η Μεγάλη Κλειδαριά")
+        Problem.objects.filter(code="t008").update(title_el="Κλειδαριά", is_public=False)
+        client = self.as_(self.s1)
+        for query in ("κλειδαρια", "ΚΛΕΙΔΑΡΙΆ μεγαλη", "lock", "T007"):
+            self.assertEqual(self.codes(client.get("/", {"q": query})), ["t007"], query)
+        self.assertContains(client.get("/", {"q": "nothing"}), "No problems match")
+        page = client.get("/", {"q": "task", "page": 2})
+        self.assertContains(page, "?q=task&amp;page=1")
+        Problem.objects.filter(code="t001").update(difficulty="hard")
+        self.assertEqual(self.codes(client.get("/", {"level": "hard"})), ["t001"])
+
+    def package(self, code, **extra):
+        import json
+        return {"problem.json": json.dumps({"code": code, "title": code, "tags": ["loops"], **extra}),
+                "tests/01.in": "1", "tests/01.ans": "1", "statement.el.md": "![](a.png)",
+                "images/a.png": PNG}
+
+    def test_bulk_import(self):
+        files = {}
+        for code in ("one", "square"):
+            files |= {f"all/{code}/{k}": v for k, v in self.package(code).items()}
+        files |= {"all/bad/problem.json": "{", "all/two.zip": zipped(self.package("two")).read(),
+                  "all/three/problem.json": '{"code": "three"}'}
+        self.task(self.ann)
+        for user in (self.ann, self.s1, None):
+            self.assertNotEqual(self.status(user, "/teacher/tasks/bulk/"), 200)
+        page = self.as_(self.admin).post("/teacher/tasks/bulk/", {"archive": zipped(files)})
+        self.assertEqual(page.context["counts"], {"added": 2, "skipped": 1, "failed": 2})
+        for code in ("one", "two"):
+            problem = Problem.objects.get(code=code)
+            self.assertEqual((problem.is_public, problem.owner, problem.test_count,
+                              [t.slug for t in problem.tags.all()]),
+                             (False, self.admin, 1, ["loops"]))
+            self.assertEqual(self.client.get(f"/problems/{code}/images/a.png").status_code, 200)
+        self.assertEqual(Problem.objects.get(code="square").owner, self.ann)
+        page = self.client.post("/teacher/tasks/bulk/", {"archive": upload("a.zip", b"x")})
+        self.assertContains(page, "not a zip")
+
+    def test_bulk_import_from_the_command_line(self):
+        import tempfile
+        from pathlib import Path
+        from django.core.management import call_command
+        with tempfile.TemporaryDirectory() as folder:
+            for name, data in self.package("one").items():
+                path = Path(folder) / "one" / name
+                path.parent.mkdir(parents=True, exist_ok=True)
+                path.write_bytes(data.encode() if isinstance(data, str) else data)
+            out = StringIO()
+            call_command("importmany", folder, stdout=out)
+            call_command("importmany", folder, stdout=out)
+        self.assertIn("1 added", out.getvalue())
+        self.assertIn("1 skipped", out.getvalue())
+        self.assertEqual(Problem.objects.get().owner, self.admin)
+
+    def test_bad_picture_in_a_package(self):
+        from core.packages import PackageError, _validate
+        import tempfile
+        from pathlib import Path
+        with tempfile.TemporaryDirectory() as folder:
+            for name, data in (self.package("one") | {"images/x.svg": "<svg/>"}).items():
+                path = Path(folder) / name
+                path.parent.mkdir(parents=True, exist_ok=True)
+                path.write_bytes(data.encode() if isinstance(data, str) else data)
+            with self.assertRaisesRegex(PackageError, "x.svg"):
+                _validate(Path(folder))
+
+    def test_no_template_comment_reaches_the_page(self):
+        """{# #} works on one line only; over two lines it is printed."""
+        import re
+        from pathlib import Path
+        for path in (Path(__file__).parent / "templates").rglob("*.html"):
+            for comment in re.findall(r"\{#.*", path.read_text()):
+                self.assertIn("#}", comment, path)

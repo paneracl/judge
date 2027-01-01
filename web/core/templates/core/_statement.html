@@ -22,8 +22,8 @@ since contest and public problems have different (access-controlled) paths.
       {% endif %}
     </p>
     {% if not statement.has_body %}
-      {# PDF-only: embed it, but always keep the link above -- embedded PDFs
-         are unusable on a phone, and some browsers refuse to render them. #}
+      {% comment %} PDF-only: embed it, but always keep the link above -- embedded PDFs
+         are unusable on a phone, and some browsers refuse to render them. {% endcomment %}
       <div class="pdfframe">
         <object data="{{ pdf_url }}" type="application/pdf">
           <p class="hint" style="padding:1rem">{% blocktranslate trimmed %}Your browser cannot display the

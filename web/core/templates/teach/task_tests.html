@@ -50,10 +50,10 @@
 </script>
 {% else %}<div class="card"><p style="margin:0">{% translate "Some tests of this task belong to more than one group, so it can only be changed by uploading a zip." %}</p></div>{% endif %}
 
-<details style="margin-top:2rem"><summary>{% translate "Replace everything with a zip file" %}</summary>
+<details style="margin-top:2rem"><summary>{% translate "Upload the tests as a zip" %}</summary>
   <form method="post" enctype="multipart/form-data" class="card" style="margin-top:.8rem">{% csrf_token %}
     <input type="file" name="archive" accept=".zip" required aria-label="zip">
-    <p class="hint">{% translate "For large tests. The zip has problem.json and a tests folder with 01.in, 01.ans and so on." %}</p>
+    <p class="hint">{% translate "The zip can hold only tests, named 01.in and 01.ans or, as on HackerRank, input00.txt and output00.txt. It can also be a whole task with a problem.json." %}</p>
     <p style="margin-bottom:0"><button type="submit" class="btn-plain">{% translate "Upload" %}</button></p></form>
 </details>
 {% endblock %}

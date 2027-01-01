@@ -12,32 +12,24 @@ import json
 import re
 import shutil
 import tempfile
-import unicodedata
 from dataclasses import dataclass, field
 from pathlib import Path
 
 from django.conf import settings
 
 from .models import Problem
-from .packages import PackageError, import_package
+from .packages import RESERVED_CODES, PackageError, import_package
+from .pictures import latin
 
 # A longer test is listed by name and kept as it is, not put in a text box.
 EDITABLE_BYTES = 20_000
 
-_GREEK = dict(zip("αβγδεζηθικλμνξοπρσςτυφχψω",
-                  "a v g d e z i th i k l m n x o p r s s t y f ch ps o".split()))
-
-
 def make_code(title: str) -> str:
     """A free problem code from a title: "Άθροισμα ψηφίων" -> athroisma-psifion."""
-    plain = "".join(c for c in unicodedata.normalize("NFD", title.lower())
-                    if not unicodedata.combining(c))
-    plain = plain.replace("ου", "ou")
-    latin = "".join(_GREEK.get(c, c) for c in plain)
-    base = re.sub(r"[^a-z0-9]+", "-", latin).strip("-")[:40].strip("-") or "task"
+    base = latin(title)[:40].strip("-") or "task"
     code, n = base, 2
     while (Problem.objects.filter(code__iexact=code).exists()
-           or (settings.PROBLEM_ROOT / code).exists() or code in ("new", "upload")):
+           or (settings.PROBLEM_ROOT / code).exists() or code in RESERVED_CODES):
         code, n = f"{base}-{n}", n + 1
     return code
 
@@ -159,6 +151,34 @@ def save_groups(problem, groups: list[Group]) -> list[str]:
         _, warnings, _ = import_package(root, code=problem.code)
         # Statement files travel with the package but the site's own text wins;
         # saying so after every save would only confuse.
+        return [w for w in warnings if not w.startswith("statement")]
+    finally:
+        shutil.rmtree(staging, ignore_errors=True)
+
+
+def replace_tests(problem, pairs: list[tuple[bytes, bytes]]) -> list[str]:
+    """Replace every test with these, all in one group of 100 points."""
+    spec = read_spec(problem)
+    tests = spec.get("tests_dir", "tests")
+    old_folder = problem.package_dir / tests
+    staging = Path(tempfile.mkdtemp(prefix="oj-edit-"))
+    try:
+        root = staging / "package"
+        if problem.package_dir.exists():
+            shutil.copytree(problem.package_dir, root,
+                            ignore=lambda d, names: names if Path(d) == old_folder else [])
+        (root / tests).mkdir(parents=True, exist_ok=True)
+        names = []
+        for number, (given, expected) in enumerate(pairs, 1):
+            names.append(f"{number:02d}")
+            (root / tests / f"{number:02d}.in").write_bytes(given.replace(b"\r\n", b"\n"))
+            (root / tests / f"{number:02d}.ans").write_bytes(expected.replace(b"\r\n", b"\n"))
+        spec.update(code=problem.code, title=problem.title, title_el=problem.title_el,
+                    tags=[tag.slug for tag in problem.tags.all()],
+                    subtasks=[{"index": 1, "points": 100, "aggregation": "min", "tests": names}])
+        (root / "problem.json").write_text(
+            json.dumps(spec, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
+        _, warnings, _ = import_package(root, code=problem.code)
         return [w for w in warnings if not w.startswith("statement")]
     finally:
         shutil.rmtree(staging, ignore_errors=True)

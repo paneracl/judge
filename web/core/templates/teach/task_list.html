@@ -7,14 +7,19 @@
   <h1>{% if everyone %}{% translate "All tasks" %}{% else %}{% translate "My tasks" %}{% endif %}</h1>
   <span class="code-actions">
     {% if user.is_staff %}{% if everyone %}<a href="{% url 'task_list' %}">{% translate "Only mine" %}</a>{% else %}<a href="?all=1">{% translate "All teachers" %}</a>{% endif %}{% endif %}
+    {% if user.is_superuser %}<a href="{% url 'bulk_upload' %}">{% translate "Import many" %}</a>{% endif %}
     <a href="{% url 'task_upload' %}">{% translate "Upload a zip" %}</a>
     <a class="btn" href="{% url 'task_new' %}">{% translate "New task" %}</a>
   </span>
 </div>
-{% if tasks %}
+{% if page.paginator.count or query %}<form method="get" class="row" style="margin:0 0 1rem" role="search">
+  {% if everyone %}<input type="hidden" name="all" value="1">{% endif %}
+  <div class="grow"><input type="search" name="q" value="{{ query }}" placeholder="{% translate 'Search by title or code' %}" aria-label="{% translate 'Search by title or code' %}"></div>
+  <button class="btn-plain">{% translate "Search" %}</button></form>{% endif %}
+{% if page.paginator.count %}
 <div class="wide"><table>
   <thead><tr><th>{% translate "Title" %}</th>{% if everyone %}<th>{% translate "Teacher" %}</th>{% endif %}<th></th><th class="hide-sm">{% translate "Topics" %}</th><th class="num">{% translate "Tests" %}</th><th class="num">{% translate "Classes" %}</th></tr></thead>
-  <tbody>{% for t in tasks %}
+  <tbody>{% for t in page %}
     <tr>
       <td><a href="{% url 'task_home' t.code %}">{{ t.label }}</a>
         {% if not t.is_public and t.class_count and not everyone %}<div class="hint">{% translate "Your classes use this. Share it with other teachers?" %}</div>{% endif %}</td>
@@ -26,5 +31,7 @@
     </tr>{% endfor %}
   </tbody>
 </table></div>
+{% include "core/_pages.html" %}
+{% elif query %}<p class="empty">{% translate "No tasks match." %}</p>
 {% else %}<p class="empty">{% translate "No tasks yet. Press “New task” to write your first one." %}</p>{% endif %}
 {% endblock %}

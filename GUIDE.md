@@ -268,6 +268,7 @@ tests/01.in   tests/01.ans   tests/02.in   tests/02.ans  …
 statement.el.md          (optional — Greek, Markdown)
 statement.en.md          (optional — English, Markdown)
 statement.el.pdf         (optional — Greek, PDF)
+images/lock.png          (optional — shown in a statement with ![](lock.png))
 checker/checker.cpp      (optional — only for custom checkers)
 ```
 
@@ -293,6 +294,25 @@ student's submission.
 After upload you land on the problem's edit page. **The problem stays
 invisible to students until you tick "is public"** — check statements and
 sample tests first.
+
+### Importing many at once
+
+**Teacher → My tasks → Import many** (superusers only) takes one zip with a
+folder, or a zip, for each problem. Everything arrives private and owned by
+whoever imports it. A code that already exists is skipped, never replaced, and
+one bad package does not stop the rest. For very large sets use the server:
+
+```bash
+cd /srv/oj/app/web
+sudo -u oj bash -c 'set -a; . /etc/oj/oj.env; set +a;
+  /srv/oj/venv/bin/python manage.py importmany /path/to/folder-or.zip'
+```
+
+### Pictures
+
+Pictures live in `images/` inside the problem's folder and are served only to
+people who may read the statement. Names use small Latin letters, digits, `-`
+and `_`. PNG, JPG, GIF and WebP, up to 2 MB each.
 
 ### Editing tests, subtasks and statements in the browser
 

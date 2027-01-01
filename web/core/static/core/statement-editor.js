@@ -70,6 +70,75 @@
     });
   });
 
+  // --- pictures -----------------------------------------------------------
+  // A chosen picture waits in a hidden file input and is sent with the form;
+  // the text only names it. Until then the preview shows it from memory.
+  var fresh = {}, store = document.getElementById("picture-files");
+  var box = document.getElementById("picture-box");
+
+  function freeName(original, ext) {
+    var base = original.replace(/\.[^.]*$/, "").normalize("NFD").toLowerCase()
+      .replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, "").slice(0, 40).replace(/-+$/, "") || "picture";
+    var taken = box.dataset.names.split(" ").concat(Object.keys(fresh)), name = base + "." + ext, n = 2;
+    while (taken.indexOf(name) >= 0) name = base + "-" + (n++) + "." + ext;
+    return name;
+  }
+  // A phone photo is far larger than a page needs, and than the site accepts.
+  function shrink(file) {
+    if (file.size <= 700 * 1024 || file.type === "image/gif") return Promise.resolve(file);
+    return createImageBitmap(file).then(function (bmp) {
+      var k = Math.min(1, 1600 / Math.max(bmp.width, bmp.height));
+      var canvas = document.createElement("canvas");
+      canvas.width = Math.round(bmp.width * k); canvas.height = Math.round(bmp.height * k);
+      var ctx = canvas.getContext("2d");
+      ctx.fillStyle = "#fff"; ctx.fillRect(0, 0, canvas.width, canvas.height);
+      ctx.drawImage(bmp, 0, 0, canvas.width, canvas.height);
+      return new Promise(function (done) { canvas.toBlob(done, "image/jpeg", 0.88); });
+    }).then(function (blob) { return blob && blob.size < file.size ? blob : file; });
+  }
+  function sendAll() {
+    var list = new DataTransfer();
+    Object.keys(fresh).forEach(function (name) { list.items.add(fresh[name].file); });
+    store.files = list.files;
+  }
+  function addPicture(file, ta) {
+    var ext = { "image/png": "png", "image/jpeg": "jpg", "image/gif": "gif", "image/webp": "webp" };
+    if (!ext[file.type]) { alert(box.dataset.bad); return Promise.resolve(); }
+    return shrink(file).then(function (blob) {
+      var name = freeName(file.name, ext[blob.type]);
+      fresh[name] = { file: new File([blob], name, { type: blob.type }), url: URL.createObjectURL(blob) };
+      sendAll();
+      var s = ta.selectionStart, before = ta.value.slice(0, s), after = ta.value.slice(s);
+      var text = (!before || /\n\n$/.test(before) ? "" : /\n$/.test(before) ? "\n" : "\n\n")
+        + "![](" + name + ")\n" + (/^(\n|$)/.test(after) ? "" : "\n");
+      ta.value = before + text + after;
+      ta.selectionStart = ta.selectionEnd = s + text.length;
+      var fig = document.createElement("figure"), img = document.createElement("img");
+      var label = document.createElement("div");
+      img.src = fresh[name].url; img.alt = ""; label.className = "mono"; label.textContent = name;
+      fig.append(img, label);
+      box.querySelector(".pics").appendChild(fig);
+      box.hidden = false;
+      var tab = ta.closest(".stmt-card").querySelector(".md-tab.active");
+      if (tab && tab.dataset.tab === "preview") tab.click();
+    }).catch(function () { alert(box.dataset.bad); });
+  }
+  if (store && box) {
+    document.querySelectorAll("[data-picture]").forEach(function (btn) {
+      var ta = document.getElementById(btn.closest(".md-toolbar").getAttribute("data-for"));
+      var picker = document.createElement("input");
+      picker.type = "file"; picker.multiple = true;
+      picker.accept = "image/png,image/jpeg,image/gif,image/webp";
+      btn.addEventListener("click", function () { picker.click(); });
+      picker.addEventListener("change", function () {
+        var files = Array.from(picker.files);
+        picker.value = "";
+        files.reduce(function (p, f) { return p.then(function () { return addPicture(f, ta); }); },
+                     Promise.resolve());
+      });
+    });
+  }
+
   function renderPreview(ta, target, fmtSel) {
     target.innerHTML = "…";
     var params = new URLSearchParams();
@@ -82,7 +151,13 @@
     })
     .then(function (r) { return r.json(); })
     .then(function (d) {
-      target.innerHTML = d.html || "";
+      var page = document.createElement("template");
+      page.innerHTML = d.html || "";
+      page.content.querySelectorAll("img").forEach(function (img) {
+        var name = (img.getAttribute("src") || "").split("/").pop();
+        if (Object.prototype.hasOwnProperty.call(fresh, name)) img.src = fresh[name].url;
+      });
+      target.replaceChildren(page.content);
       if (window.renderMathInElement) {
         renderMathInElement(target, {
           delimiters: [

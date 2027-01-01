@@ -555,7 +555,7 @@ class ProblemAdmin(admin.ModelAdmin):
             "problem": problem,
             "cards": cards,
             "format_choices": Statement.Format.choices,
-            "preview_url": reverse("admin:core_statement_preview"),
+            "preview_url": f"{reverse('admin:core_statement_preview')}?code={problem.code}",
             "title": f"Statements — {problem.code}",
         })
 
@@ -574,7 +574,9 @@ class ProblemAdmin(admin.ModelAdmin):
             return JsonResponse({"error": "POST required"}, status=405)
         body = request.POST.get("body", "")
         fmt = request.POST.get("format", "md")
-        return JsonResponse({"html": render_statement(body, fmt)})
+        problem = Problem.objects.filter(code=request.GET.get("code", "")).first()
+        return JsonResponse({"html": render_statement(
+            body, fmt, problem.pictures_url if problem else "")})
 
     def upload_view(self, request):
         form = ProblemPackageForm(request.POST or None, request.FILES or None)
@@ -629,7 +631,8 @@ class SubmissionSubtaskInline(admin.TabularInline):
 class SubmissionAdmin(admin.ModelAdmin):
     list_display = ("id", "created_at", "user", "problem", "language",
                     "status", "verdict", "score_display")
-    list_filter = ("status", "verdict", "language", "problem")
+    list_filter = ("status", "verdict", "language",
+                   ("problem", admin.RelatedOnlyFieldListFilter))
     search_fields = ("user__username", "problem__code")
     readonly_fields = ("user", "problem", "language", "source", "created_at",
                        "judged_at", "cpu_time", "memory_kb", "compile_output",

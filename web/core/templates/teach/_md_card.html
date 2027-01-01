@@ -7,6 +7,7 @@
     <button type="button" data-md="ul" title="{% translate 'List' %}">•</button>
     <button type="button" data-md="table" title="{% translate 'Table' %}">⊞</button>
     <button type="button" data-md="imath" title="{% translate 'Formula' %}">$x$</button>
+    <button type="button" data-picture title="{% translate 'Add a picture' %}">{% translate "Picture" %}</button>
     <span class="spacer"></span>
     <button type="button" class="md-tab active" data-tab="write">{% translate "Write" %}</button>
     <button type="button" class="md-tab" data-tab="preview">{% translate "Preview" %}</button>
@@ -17,3 +18,9 @@
     <div class="md-preview statement"></div>
   </div>
 </div>
+<div class="row" style="margin-top:.5rem;align-items:center">
+  <label for="id_pdf_{{ code }}" style="margin:0;text-transform:none;letter-spacing:0">{% if has_pdf %}{% translate "Replace the PDF:" %}{% else %}{% translate "Or add a PDF:" %}{% endif %}</label>
+  <input type="file" id="id_pdf_{{ code }}" name="pdf_{{ code }}" accept="application/pdf,.pdf" style="width:auto;flex:1;min-width:12rem">
+  {% if has_pdf %}<span><a href="{% url 'problem_statement_pdf' task.code code %}" target="_blank" rel="noopener">{% translate "Open the PDF" %}</a>
+    <label style="display:inline;margin:0 0 0 .8rem;text-transform:none;letter-spacing:0"><input type="checkbox" name="drop_pdf_{{ code }}" value="1"> {% translate "Delete" %}</label></span>{% endif %}
+</div>{{ pdf_errors }}

@@ -17,6 +17,7 @@ from django.utils import timezone
 from django.utils.translation import gettext as _
 from django.views.decorators.http import require_POST
 
+from . import listing
 from .access import can_manage_class, is_admin, teacher_required
 from .models import (ClassMember, Classroom, ClassTask, Problem, Submission, Tag)
 from .teacher_views import _pk
@@ -192,8 +193,7 @@ def class_tasks(request, pk):
                .select_related("owner").prefetch_related("tags"))
     query = request.GET.get("q", "").strip()[:80]
     tag, level = request.GET.get("tag", ""), request.GET.get("level", "")
-    if query:
-        library = library.filter(Q(title__icontains=query) | Q(title_el__icontains=query) | Q(code__icontains=query))
+    library = listing.search(library, query)
     if tag:
         library = library.filter(tags__slug=tag)
     if level in Problem.Difficulty.values:
@@ -203,7 +203,7 @@ def class_tasks(request, pk):
     return render(request, "teach/class_tasks.html", {
         "classroom": classroom,
         "tasks": classroom.tasks.select_related("problem"),
-        "library": library.distinct()[:200],
+        "page": listing.page_of(request, library.distinct()),
         "tags": Tag.objects.filter(problems__isnull=False).distinct(),
         "levels": Problem.Difficulty.choices,
         "query": query, "tag": tag, "level": level, "mine": request.GET.get("mine"),

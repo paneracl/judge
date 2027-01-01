@@ -149,6 +149,14 @@ select{font-family:var(--sans)}
 button,.btn{font:600 .92rem var(--sans);padding:.55rem 1.1rem;border-radius:3px;
   border:1px solid var(--accent-dark);background:var(--accent);color:#fff;cursor:pointer}
 button:hover,.btn:hover{background:var(--accent-dark);text-decoration:none}
+.pages{display:flex;gap:.3rem;flex-wrap:wrap;align-items:center;margin:1rem 0}
+.pages a,.pages strong{min-width:2.1rem;text-align:center;padding:.25rem .5rem;border:1px solid var(--rule);border-radius:3px;background:var(--card)}
+.pages strong{background:var(--accent);border-color:var(--accent);color:var(--card)}
+.pages .hint{margin:0 0 0 .6rem}
+.pics{display:flex;gap:.8rem;flex-wrap:wrap;margin:.4rem 0 0}
+.pics figure{margin:0;width:128px;font-size:.78rem;overflow-wrap:anywhere}
+.pics img{width:128px;height:88px;object-fit:contain;background:#fff;border:1px solid var(--rule);border-radius:3px}
+.pics label{margin:.1rem 0 0;text-transform:none;letter-spacing:0;font-size:.78rem}
 .hint{font-size:.82rem;color:var(--muted);margin:.35rem 0 0}
 pre{background:var(--pre-bg,#11202e);color:var(--pre-fg,#e6e9ec);padding:.8rem;border-radius:3px;overflow:auto;
     font:13px/1.5 var(--mono);white-space:pre-wrap;word-break:break-word}

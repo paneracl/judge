@@ -108,6 +108,10 @@ class Problem(models.Model):
         return self.title
 
     @property
+    def pictures_url(self) -> str:
+        return f"{self.get_absolute_url()}images/"
+
+    @property
     def package_dir(self):
         return settings.PROBLEM_ROOT / self.code
 
@@ -356,7 +360,7 @@ class Statement(models.Model):
 
     def rendered(self) -> str:
         from .rendering import render_statement
-        return render_statement(self.body, self.body_format)
+        return render_statement(self.body, self.body_format, self.problem.pictures_url)
 
 
 class Submission(models.Model):

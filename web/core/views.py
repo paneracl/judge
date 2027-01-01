@@ -11,7 +11,7 @@ from django.contrib.auth import views as auth_views
 from django.contrib.auth.decorators import login_required
 from django.core.paginator import Paginator
 from django.db.models import Max, Q
-from django.http import Http404, JsonResponse
+from django.http import FileResponse, Http404, JsonResponse
 from django.shortcuts import get_object_or_404, redirect, render
 from django.urls import reverse, reverse_lazy
 from django.utils import timezone
@@ -19,7 +19,8 @@ from django.utils.http import url_has_allowed_host_and_scheme
 from django.utils.translation import gettext as _
 
 from . import statements as statements_module
-from .access import can_edit_problem, can_view_problem
+from . import listing, pictures
+from .access import can_edit_problem, can_view_problem, can_view_statement
 import json
 
 from .forms import LANGUAGE_TEMPLATES, RegisterForm, SubmitForm, submit_form_for
@@ -40,6 +41,11 @@ def problem_list(request):
     if request.GET.get("tag"):
         active_tag = get_object_or_404(Tag, slug=request.GET["tag"])
         problems = problems.filter(tags=active_tag)
+    level = request.GET.get("level", "")
+    if level in Problem.Difficulty.values:
+        problems = problems.filter(difficulty=level)
+    query = request.GET.get("q", "").strip()[:80]
+    problems = listing.search(problems, query)
 
     best: dict[int, float] = {}
     if request.user.is_authenticated:
@@ -53,12 +59,13 @@ def problem_list(request):
                 .annotate(best=Max("score")))
         best = {row["problem_id"]: row["best"] for row in rows}
 
-    problems = list(problems)
-    for problem in problems:
+    page = listing.page_of(request, problems)
+    for problem in page:
         problem.best = best.get(problem.pk)
 
     return render(request, "core/problem_list.html", {
-        "problems": problems, "all_tags": all_tags, "active_tag": active_tag,
+        "page": page, "all_tags": all_tags, "active_tag": active_tag,
+        "query": query, "level": level, "levels": Problem.Difficulty.choices,
     })
 
 
@@ -106,6 +113,19 @@ def problem_statement_pdf(request, code, language):
     if not can_view_problem(request.user, problem):
         raise Http404
     return statements_module.serve_pdf(problem, language, request)
+
+
+def problem_image(request, code, name):
+    """A picture of the statement, for whoever may read the statement."""
+    problem = get_object_or_404(Problem, code=code)
+    path = pictures.folder(problem) / name
+    if not pictures.NAME_RE.fullmatch(name) or not path.is_file() \
+            or not can_view_statement(request.user, problem):
+        raise Http404
+    response = FileResponse(path.open("rb"),
+                            content_type=pictures.TYPES[name.rsplit(".", 1)[1]])
+    response["Cache-Control"] = "private, max-age=300"
+    return response
 
 
 @login_required

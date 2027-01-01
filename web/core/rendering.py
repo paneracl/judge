@@ -26,6 +26,8 @@ import re
 import bleach
 import markdown
 
+from . import pictures
+
 # Inline and display maths, in the order they must be matched.
 _MATH_PATTERNS = [
     (re.compile(r"\$\$(.+?)\$\$", re.DOTALL), "$$", "$$"),
@@ -95,8 +97,11 @@ def sanitise(html: str) -> str:
     )
 
 
-def render_statement(text: str, body_format: str = "md") -> str:
-    """Render a statement body to safe HTML with maths left for KaTeX."""
+def render_statement(text: str, body_format: str = "md", pictures_at: str = "") -> str:
+    """Render a statement body to safe HTML with maths left for KaTeX.
+
+    `pictures_at` is the address the problem's own pictures are served from.
+    """
     if not text or not text.strip():
         return ""
 
@@ -112,4 +117,6 @@ def render_statement(text: str, body_format: str = "md") -> str:
         )
 
     html = sanitise(html)
+    if pictures_at:
+        html = pictures.link(html, pictures_at)
     return _restore_math(html, stash)

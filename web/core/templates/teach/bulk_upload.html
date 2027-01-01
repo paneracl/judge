@@ -1,0 +1,21 @@
+{% extends "core/base.html" %}
+{% load i18n %}
+{% block title %}{% translate "Import many tasks" %}{% endblock %}
+{% block content %}
+{% include "teach/_tabs.html" with tab="tasks" %}
+<h1>{% translate "Import many tasks" %}</h1>
+<p class="sub">{% translate "One zip with many tasks: a folder for each, with its problem.json, or a zip for each. They all arrive private and belong to you." %}</p>
+<form method="post" enctype="multipart/form-data" class="card" style="max-width:520px">{% csrf_token %}
+  <label for="archive" style="margin-top:0">{% translate "Zip file" %}</label><input type="file" id="archive" name="archive" accept=".zip" required>
+  <p class="hint">{% translate "A task whose code already exists is skipped and stays as it is. Keep each zip to about 100 tasks." %}</p>
+  <p style="margin:1rem 0 0"><button type="submit">{% translate "Import" %}</button></p>
+</form>
+{% if report is not None %}
+<h2>{% translate "Result" %}</h2>
+<p>{% blocktranslate with a=counts.added s=counts.skipped f=counts.failed %}Added: {{ a }}. Skipped: {{ s }}. Failed: {{ f }}.{% endblocktranslate %}</p>
+<div class="wide"><table><thead><tr><th>{% translate "Task" %}</th><th></th><th>{% translate "Notes" %}</th></tr></thead><tbody>
+{% for e in report %}<tr><td>{% if e.problem %}<a href="{% url 'task_home' e.problem.code %}">{{ e.problem.label }}</a>{% else %}<span class="mono">{{ e.name }}</span>{% endif %}</td>
+  <td>{% if e.status == "added" %}<span class="v v-AC">{% translate "ADDED" %}</span>{% elif e.status == "skipped" %}<span class="v v-SK">{% translate "SKIPPED" %}</span>{% else %}<span class="v v-WA">{% translate "FAILED" %}</span>{% endif %}</td>
+  <td>{{ e.notes|join:" · " }}</td></tr>{% endfor %}</tbody></table></div>
+{% endif %}
+{% endblock %}

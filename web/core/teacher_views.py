@@ -21,16 +21,18 @@ from django.utils import timezone
 from django.utils.translation import get_language, gettext as _, gettext_lazy
 from django.views.decorators.http import require_POST
 
-from . import authoring
+from . import authoring, listing, pictures
 from .access import (can_edit_problem, is_admin, is_teacher, superuser_required,
                      teacher_required)
 from .forms import RegisterForm
 from .judging import enqueue
 from .models import Problem, Statement, Submission, Teacher, TeacherInvite
-from .packages import MAX_MEMORY_MB, MAX_TESTS, MAX_TIME_LIMIT, PackageError, import_package
+from .packages import (MAX_MEMORY_MB, MAX_TESTS, MAX_TIME_LIMIT, PackageError, import_many,
+                       import_package, loose_tests)
 from .rendering import render_statement
 
 INVITE_DAYS = 7
+MAX_PDF_BYTES = 10 * 1024 * 1024
 
 
 def own_problem(request, code) -> Problem:
@@ -48,9 +50,12 @@ def task_list(request):
     tasks = Problem.objects.select_related("owner").prefetch_related("tags")
     if not everyone:
         tasks = tasks.filter(owner=request.user)
-    tasks = tasks.annotate(class_count=Count("class_tasks", distinct=True))
+    query = request.GET.get("q", "").strip()[:80]
+    tasks = (listing.search(tasks, query)
+             .annotate(class_count=Count("class_tasks", distinct=True))
+             .order_by("-created_at", "-pk"))
     return render(request, "teach/task_list.html", {
-        "tasks": tasks.order_by("-created_at"), "everyone": everyone})
+        "page": listing.page_of(request, tasks), "query": query, "everyone": everyone})
 
 
 STATEMENT_TEMPLATE = {
@@ -78,6 +83,8 @@ class TaskForm(forms.ModelForm):
                                label=gettext_lazy("Title in English (optional)"))
     statement_el = forms.CharField(required=False, widget=forms.Textarea)
     statement_en = forms.CharField(required=False, widget=forms.Textarea)
+    pdf_el = forms.FileField(required=False)
+    pdf_en = forms.FileField(required=False)
 
     class Meta:
         model = Problem
@@ -109,8 +116,29 @@ class TaskForm(forms.ModelForm):
             self.fields[name].widget.attrs.update(min=low, max=high, step="any")
 
 
+    def clean_pdf_el(self):
+        return self._pdf("pdf_el")
+
+    def clean_pdf_en(self):
+        return self._pdf("pdf_en")
+
+    def _pdf(self, name):
+        upload = self.cleaned_data[name]
+        if upload:
+            if upload.size > MAX_PDF_BYTES:
+                raise forms.ValidationError(_("A PDF may be up to 10 MB."))
+            if not upload.read(1024).lstrip().startswith(b"%PDF-"):
+                raise forms.ValidationError(_("This is not a PDF file."))
+            upload.seek(0)
+        return upload
+
     def clean(self):
         data = super().clean()
+        # With a PDF, the example text the editor opened with is not wanted.
+        for language, example in STATEMENT_TEMPLATE.items():
+            body = (data.get(f"statement_{language}") or "").replace("\r\n", "\n")
+            if data.get(f"pdf_{language}") and body.strip() == example.strip():
+                data[f"statement_{language}"] = ""
         if not data.get("title") and not data.get("title_en"):
             self.add_error("title", _("Write a title."))
         return data
@@ -132,7 +160,8 @@ def task_edit(request, code=None):
     else:
         for statement in problem.statements.all():
             initial[f"statement_{statement.language}"] = statement.body
-    form = TaskForm(request.POST or None, instance=problem, initial=initial)
+    form = TaskForm(request.POST or None, request.FILES or None, instance=problem, initial=initial)
+    uploads = request.FILES.getlist("pictures")
     if request.method == "POST" and form.is_valid():
         new = problem is None
         with transaction.atomic():
@@ -144,22 +173,52 @@ def task_edit(request, code=None):
             task.save()
             form.save_m2m()
             for language in ("el", "en"):
-                _save_statement(task, language, form.cleaned_data[f"statement_{language}"])
+                _save_statement(task, language, form.cleaned_data[f"statement_{language}"],
+                                pdf=form.cleaned_data[f"pdf_{language}"],
+                                drop_pdf=bool(request.POST.get(f"drop_pdf_{language}")))
             if "time_limit" in form.changed_data or "memory_limit_mb" in form.changed_data:
                 if not new:
                     Problem.objects.filter(pk=task.pk).update(tests_changed_at=timezone.now())
             authoring.save_settings(task)
+        pictures.remove(task, request.POST.getlist("drop_picture"))
+        for error in pictures.save(task, uploads):
+            messages.error(request, error)
+        for name in sorted(_missing_pictures(task)):
+            messages.warning(request, _("The text shows the picture %(name)s, but there is no "
+                                        "such picture.") % {"name": name})
         if new:
             messages.success(request, _("Task created. Now add its tests."))
             return redirect("task_tests", task.code)
         messages.success(request, _("Saved."))
         return redirect("task_home", task.code)
-    return render(request, "teach/task_edit.html", {"form": form, "task": problem})
+    if uploads:
+        # A browser never sends a file twice by itself.
+        messages.warning(request, _("Nothing was saved yet. Correct the error below and add "
+                                    "the pictures again."))
+    return render(request, "teach/task_edit.html", {
+        "form": form, "task": problem,
+        "pictures": pictures.names(problem) if problem else [],
+        "pdfs": {s.language: True for s in problem.statements.all() if s.has_pdf}
+        if problem else {}})
 
 
-def _save_statement(problem, language, body) -> None:
+def _missing_pictures(task) -> set[str]:
+    used = set()
+    for statement in task.statements.all():
+        used |= pictures.used_in(render_statement(statement.body, statement.body_format))
+    return used - set(pictures.names(task))
+
+
+def _save_statement(problem, language, body, *, pdf=None, drop_pdf=False) -> None:
     body = body.replace("\r\n", "\n").strip()
     existing = problem.statements.filter(language=language).first()
+    if existing is not None and existing.pdf and (pdf or drop_pdf):
+        existing.pdf.delete()
+    if pdf:
+        if existing is None:
+            existing = Statement(problem=problem, language=language,
+                                 is_default=not problem.statements.exists())
+        existing.pdf.save(f"{language}.pdf", pdf, save=True)
     if existing is None:
         if body:
             first = not problem.statements.exists()
@@ -247,7 +306,7 @@ def task_tests(request, code):
     groups, errors = None, []
     if request.method == "POST" and request.FILES.get("archive"):
         try:
-            _import_upload(request, code=task.code, replace=True)
+            _import_tests(request, task)
         except PackageError as exc:
             errors.append(_("The file was not accepted: %(why)s") % {"why": exc})
         else:
@@ -338,6 +397,47 @@ def _import_upload(request, *, code=None, replace=False):
     return problem
 
 
+def _import_tests(request, task) -> None:
+    """A zip for the tests page: a whole package, or only test files."""
+    import zipfile
+    with tempfile.NamedTemporaryFile(suffix=".zip") as tmp:
+        for chunk in request.FILES["archive"].chunks():
+            tmp.write(chunk)
+        tmp.flush()
+        try:
+            pairs = loose_tests(Path(tmp.name))
+        except (zipfile.BadZipFile, OSError, RuntimeError, NotImplementedError):
+            raise PackageError(_("this is not a zip file.")) from None
+    request.FILES["archive"].seek(0)
+    if pairs is None:
+        _import_upload(request, code=task.code, replace=True)
+        return
+    for warning in authoring.replace_tests(task, pairs):
+        messages.warning(request, warning)
+    messages.info(request, _("The zip held %(n)d tests. They are in one group of 100 points, "
+                             "and the first one is the example.") % {"n": len(pairs)})
+
+
+@superuser_required
+def bulk_upload(request):
+    """Many packages in one zip, for moving an archive of problems here."""
+    import zipfile
+    report = None
+    if request.method == "POST" and request.FILES.get("archive"):
+        with tempfile.NamedTemporaryFile(suffix=".zip") as tmp:
+            for chunk in request.FILES["archive"].chunks():
+                tmp.write(chunk)
+            tmp.flush()
+            try:
+                report = import_many(Path(tmp.name), request.user)
+            except (zipfile.BadZipFile, PackageError, OSError) as exc:
+                why = exc if isinstance(exc, PackageError) else _("this is not a zip file.")
+                messages.error(request, _("The file was not accepted: %(why)s") % {"why": why})
+    counts = {status: sum(e["status"] == status for e in report or ())
+              for status in ("added", "skipped", "failed")}
+    return render(request, "teach/bulk_upload.html", {"report": report, "counts": counts})
+
+
 @teacher_required
 def task_upload(request):
     if request.method == "POST" and request.FILES.get("archive"):
@@ -354,8 +454,11 @@ def task_upload(request):
 @teacher_required
 @require_POST
 def preview(request):
+    problem = Problem.objects.filter(code=request.GET.get("code", "")).first()
+    known = problem is not None and can_edit_problem(request.user, problem)
     return JsonResponse({"html": render_statement(request.POST.get("body", "")[:200_000],
-                                                  request.POST.get("format", "md"))})
+                                                  request.POST.get("format", "md"),
+                                                  problem.pictures_url if known else "")})
 
 
 def guide(request):
