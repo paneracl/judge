@@ -79,7 +79,7 @@ def _fingerprint(root: Path) -> str:
         spec = json.loads((root / "problem.json").read_text(encoding="utf-8-sig"))
     except (OSError, ValueError):
         return ""
-    kept = {k: v for k, v in spec.items() if k not in ("title", "title_el", "difficulty", "tags", "code")}
+    kept = {k: v for k, v in spec.items() if k not in ("title", "title_el", "difficulty", "tags", "code", "chapters")}
     digest.update(json.dumps(kept, sort_keys=True).encode())
     for folder in (spec.get("tests_dir", "tests"), "checker"):
         for path in sorted((root / folder).glob("*")):
@@ -243,6 +243,7 @@ def import_package(archive: Path | str, *, code: str | None = None,
             problem.save(update_fields=["tests_changed_at"])
         warnings = []
         warnings.extend(_apply_tags(problem, spec))
+        warnings.extend(_apply_places(problem, spec))
         if stats["orphan_tests"]:
             warnings.append(
                 f"{len(stats['orphan_tests'])} test file(s) exist but are not listed "
@@ -322,6 +323,21 @@ def _apply_tags(problem, spec: dict) -> list[str]:
         return [f"unknown tag(s) ignored: {', '.join(unknown)}. "
                 "Add them under Admin → Tags first, or fix the spelling."]
     return []
+
+
+def _apply_places(problem, spec: dict) -> list[str]:
+    """File the problem under problem.json's optional "chapters" list.
+
+    Like the tags: unknown entries are reported, and without the key whatever
+    was chosen on the site stays.
+    """
+    if "chapters" not in spec:
+        return []
+    wanted = spec["chapters"]
+    if not isinstance(wanted, list):
+        return ['"chapters" in problem.json must be a list; left unchanged.']
+    unknown = problem.set_places(wanted[:20])
+    return [f"unknown class or chapter ignored: {', '.join(unknown)}."] if unknown else []
 
 
 def _safe_extract(zf: zipfile.ZipFile, destination: Path, *, limited: bool = False) -> None:

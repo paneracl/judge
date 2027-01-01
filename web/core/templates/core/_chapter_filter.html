@@ -1,0 +1,4 @@
+{% load i18n static %}{% if grades %}<span class="place" data-place>
+  <select name="grade" style="width:auto" aria-label="{% translate 'Class' %}"><option value="">{% translate "Any class" %}</option>{% for key, name, chapters in grades %}<option value="{{ key }}"{% if key == grade %} selected{% endif %}>{{ name }}</option>{% endfor %}</select>
+  <select name="chapter" aria-label="{% translate 'Chapter' %}"><option value="">{% translate "Any chapter" %}</option>{% for key, name, chapters in grades %}{% if chapters %}<optgroup label="{{ name }}" data-grade="{{ key }}">{% for value, label in chapters %}<option value="{{ value }}"{% if value == chapter %} selected{% endif %}>{{ label }}</option>{% endfor %}</optgroup>{% endif %}{% endfor %}</select>
+</span><script src="{% static 'core/chapters.js' %}" defer></script>{% endif %}

@@ -1463,3 +1463,36 @@ msgstr "Κενό: το πρόγραμμα δεν πρέπει να τυπώσε�
 #, python-format
 msgid "A program that prints nothing would get %(n)s points, because some tests expect no output. Open “Edit tests” and choose “All tests must pass” for that group."
 msgstr "Ένα πρόγραμμα που δεν τυπώνει τίποτα θα έπαιρνε %(n)s μονάδες, επειδή ορισμένα τεστ δεν περιμένουν έξοδο. Ανοίξτε την «Επεξεργασία τεστ» και επιλέξτε «Πρέπει να περάσουν όλα τα τεστ» για εκείνη την ομάδα."
+
+msgid "Gymnasium, Year 3"
+msgstr "Γ΄ Γυμνασίου"
+
+msgid "Lyceum, Year 1"
+msgstr "Α΄ Λυκείου"
+
+msgid "Lyceum, Year 2"
+msgstr "Β΄ Λυκείου"
+
+msgid "Lyceum, Year 3"
+msgstr "Γ΄ Λυκείου"
+
+msgid "Any class"
+msgstr "Όλες οι τάξεις"
+
+msgid "Chapter"
+msgstr "Κεφάλαιο"
+
+msgid "Any chapter"
+msgstr "Όλα τα κεφάλαια"
+
+msgid "Choose a class"
+msgstr "Επιλέξτε τάξη"
+
+msgid "Choose a chapter"
+msgstr "Επιλέξτε κεφάλαιο"
+
+msgid "Class and chapter (optional)"
+msgstr "Τάξη και κεφάλαιο (προαιρετικά)"
+
+msgid "Add it to another class too"
+msgstr "Προσθήκη και σε άλλη τάξη"

@@ -21,7 +21,7 @@
   <thead><tr><th>{% translate "Title" %}</th>{% if everyone %}<th>{% translate "Teacher" %}</th>{% endif %}<th></th><th class="hide-sm">{% translate "Topics" %}</th><th class="num">{% translate "Tests" %}</th><th class="num">{% translate "Classes" %}</th></tr></thead>
   <tbody>{% for t in page %}
     <tr>
-      <td><a href="{% url 'task_home' t.code %}">{{ t.label }}</a>
+      <td><a href="{% url 'task_home' t.code %}">{{ t.label }}</a>{% include "core/_places.html" with p=t %}
         {% if not t.is_public and t.class_count and not everyone %}<div class="hint">{% translate "Your classes use this. Share it with other teachers?" %}</div>{% endif %}</td>
       {% if everyone %}<td>{{ t.owner.first_name|default:t.owner.username|default:"—" }}</td>{% endif %}
       <td>{% if t.is_public %}<span class="v v-AC">{% translate "PUBLIC" %}</span>{% else %}<span class="v v-SK">{% translate "PRIVATE" %}</span>{% endif %}</td>

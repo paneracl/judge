@@ -9,6 +9,7 @@
   {{ problem.memory_limit_mb }} MB ·
   {% blocktranslate count n=problem.subtask_count %}{{ n }} subtask{% plural %}{{ n }} subtasks{% endblocktranslate %} ·
   {% blocktranslate with pts=problem.max_score|floatformat:"-2" %}{{ pts }} points{% endblocktranslate %}</p>
+{% if problem.placements.all %}<div style="margin:-.9rem 0 1.2rem">{% include "core/_places.html" with p=problem %}</div>{% endif %}
 
 {% if can_edit %}<p class="sub">{% if not problem.is_public %}<span class="v v-SK">{% translate "PRIVATE" %}</span> {% endif %}<a href="{% url 'task_home' problem.code %}">{% translate "Manage this task" %}</a></p>{% endif %}
 

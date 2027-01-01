@@ -25,6 +25,8 @@ from django.urls import reverse
 from django.utils import timezone
 from django.utils.translation import get_language, gettext, gettext_lazy as _
 
+from . import curriculum
+
 
 class Tag(models.Model):
     """A topic label for problems: loops, arrays, sorting, ...
@@ -119,12 +121,49 @@ class Problem(models.Model):
     def package_exists(self) -> bool:
         return (self.package_dir / "problem.json").exists()
 
+    @property
+    def places(self) -> list[str]:
+        """Classes and book chapters, as in problem.json; see curriculum.py."""
+        return sorted((p.place for p in self.placements.all()), key=curriculum.sort_key)
+
+    @property
+    def place_labels(self) -> list[tuple[str, str]]:
+        """(class, chapter) to show."""
+        return [(curriculum.GRADES[grade].name,
+                 curriculum.chapter_label(grade, chapter) if chapter else "")
+                for grade, chapter in filter(None, map(curriculum.parse, self.places))]
+
+    def set_places(self, places) -> list[str]:
+        """File the problem under these; returns the ones that don't exist."""
+        known = {curriculum.join(*found) for found in map(curriculum.parse, places) if found}
+        # "Lyceum 2" says nothing more next to "Lyceum 2, chapter 7.1.3".
+        known -= {p.partition(":")[0] for p in known if ":" in p}
+        self.placements.exclude(place__in=known).delete()
+        have = set(self.placements.values_list("place", flat=True))
+        self.placements.bulk_create(Placement(problem=self, place=p) for p in known - have)
+        self._prefetched_objects_cache = {}
+        return [str(p) for p in places if curriculum.parse(p) is None]
+
     def best_score_for(self, user) -> float | None:
         if not user.is_authenticated:
             return None
         row = self.submissions.filter(user=user, status=Submission.Status.DONE).aggregate(
             best=models.Max("score"))
         return row["best"]
+
+
+class Placement(models.Model):
+    """A class, or a chapter of its book, that a problem suits."""
+
+    problem = models.ForeignKey(Problem, on_delete=models.CASCADE, related_name="placements")
+    place = models.CharField(max_length=24, db_index=True)
+
+    class Meta:
+        constraints = [models.UniqueConstraint(fields=["problem", "place"],
+                                               name="one_placement_each")]
+
+    def __str__(self) -> str:
+        return self.place
 
 
 class Contest(models.Model):

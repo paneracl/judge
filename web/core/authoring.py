@@ -51,7 +51,8 @@ def save_settings(problem) -> None:
     spec.update(code=problem.code, title=problem.title, title_el=problem.title_el,
                 difficulty=problem.difficulty,
                 time_limit=problem.time_limit, memory_limit_mb=problem.memory_limit_mb,
-                tags=[tag.slug for tag in problem.tags.all()])
+                tags=[tag.slug for tag in problem.tags.all()],
+                    chapters=problem.places)
     (problem.package_dir / spec.get("tests_dir", "tests")).mkdir(parents=True, exist_ok=True)
     partial = problem.package_dir / "problem.json.new"
     partial.write_text(json.dumps(spec, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
@@ -175,7 +176,8 @@ def save_groups(problem, groups: list[Group]) -> list[str]:
         # From the site, not from the old file: an administrator may have changed
         # the tags there, and the import below would put the old ones back.
         spec.update(code=problem.code, title=problem.title, title_el=problem.title_el,
-                    tags=[tag.slug for tag in problem.tags.all()])
+                    tags=[tag.slug for tag in problem.tags.all()],
+                    chapters=problem.places)
         (root / "problem.json").write_text(
             json.dumps(spec, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
         # Not `limited`: the limits in the file were checked when they were set,
@@ -207,6 +209,7 @@ def replace_tests(problem, pairs: list[tuple[bytes, bytes]]) -> list[str]:
             (root / tests / f"{number:02d}.ans").write_bytes(expected.replace(b"\r\n", b"\n"))
         spec.update(code=problem.code, title=problem.title, title_el=problem.title_el,
                     tags=[tag.slug for tag in problem.tags.all()],
+                    chapters=problem.places,
                     subtasks=[{"index": 1, "points": 100, "aggregation": "min", "tests": names}])
         (root / "problem.json").write_text(
             json.dumps(spec, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")

@@ -1,0 +1,3 @@
+{% load i18n %}<div class="row place-row" data-place>
+  <select name="grade" aria-label="{% translate 'Class' %}"><option value="">{% translate "Choose a class" %}</option>{% for key, name, chapters in grades %}<option value="{{ key }}"{% if key == row_grade %} selected{% endif %}>{{ name }}</option>{% endfor %}</select>
+  <select name="chapter" aria-label="{% translate 'Chapter' %}"><option value="">{% translate "Choose a chapter" %}</option>{% for key, name, chapters in grades %}<optgroup label="{{ name }}" data-grade="{{ key }}">{% for value, label in chapters %}<option value="{{ value }}"{% if value == row_place %} selected{% endif %}>{{ label }}</option>{% endfor %}</optgroup>{% endfor %}</select></div>

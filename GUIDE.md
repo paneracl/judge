@@ -295,6 +295,18 @@ After upload you land on the problem's edit page. **The problem stays
 invisible to students until you tick "is public"** — check statements and
 sample tests first.
 
+### Class and chapter
+
+`problem.json` may say where in the school textbooks a problem belongs:
+
+```json
+"chapters": ["b-lyk:7.1.3", "a-lyk:7.4"]
+```
+
+The classes are `c-gym`, `a-lyk`, `b-lyk` and `c-lyk`. The chapters are the
+ones in `web/core/curriculum.py`; a class alone (`"c-lyk"`) is allowed too.
+Unknown entries are ignored with a warning.
+
 ### Importing many at once
 
 **Teacher → My tasks → Import many** (superusers only) takes one zip with a

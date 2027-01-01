@@ -32,9 +32,10 @@ from judge import Problem as JudgeProblem, languages
 
 
 def problem_list(request):
-    problems = Problem.objects.prefetch_related("tags")
+    problems = Problem.objects.prefetch_related("tags", "placements")
     if not request.user.is_staff:
         problems = problems.filter(is_public=True)
+    problems, chapters = listing.by_chapter(problems, request.GET)
 
     # Only offer tags that at least one visible problem carries.
     all_tags = Tag.objects.filter(problems__in=problems).distinct()
@@ -67,6 +68,7 @@ def problem_list(request):
     return render(request, "core/problem_list.html", {
         "page": page, "all_tags": all_tags, "active_tag": active_tag,
         "query": query, "level": level, "levels": Problem.Difficulty.choices,
+        **chapters,
     })
 
 

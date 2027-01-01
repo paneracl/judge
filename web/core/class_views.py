@@ -190,7 +190,8 @@ def class_tasks(request, pk):
 
     library = (Problem.objects.exclude(class_tasks__classroom=classroom)
                .filter(Q(is_public=True) | Q(owner=request.user), test_count__gt=0)
-               .select_related("owner").prefetch_related("tags"))
+               .select_related("owner").prefetch_related("tags", "placements"))
+    library, chapters = listing.by_chapter(library, request.GET)
     query = request.GET.get("q", "").strip()[:80]
     tag, level = request.GET.get("tag", ""), request.GET.get("level", "")
     library = listing.search(library, query)
@@ -206,7 +207,7 @@ def class_tasks(request, pk):
         "page": listing.page_of(request, library.distinct()),
         "tags": Tag.objects.filter(problems__isnull=False).distinct(),
         "levels": Problem.Difficulty.choices,
-        "query": query, "tag": tag, "level": level, "mine": request.GET.get("mine"),
+        "query": query, "tag": tag, "level": level, "mine": request.GET.get("mine"), **chapters,
     })
 
 

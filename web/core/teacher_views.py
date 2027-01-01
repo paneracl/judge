@@ -21,7 +21,7 @@ from django.utils import timezone
 from django.utils.translation import get_language, gettext as _, gettext_lazy
 from django.views.decorators.http import require_POST
 
-from . import authoring, listing, pictures
+from . import authoring, curriculum, listing, pictures
 from .access import (can_edit_problem, is_admin, is_teacher, superuser_required,
                      teacher_required)
 from .forms import RegisterForm
@@ -47,7 +47,7 @@ def own_problem(request, code) -> Problem:
 @teacher_required
 def task_list(request):
     everyone = is_admin(request.user) and request.GET.get("all") == "1"
-    tasks = Problem.objects.select_related("owner").prefetch_related("tags")
+    tasks = Problem.objects.select_related("owner").prefetch_related("tags", "placements")
     if not everyone:
         tasks = tasks.filter(owner=request.user)
     query = request.GET.get("q", "").strip()[:80]
@@ -172,6 +172,7 @@ def task_edit(request, code=None):
                 task.test_count = 0
             task.save()
             form.save_m2m()
+            task.set_places(_places_from(request.POST))
             for language in ("el", "en"):
                 _save_statement(task, language, form.cleaned_data[f"statement_{language}"],
                                 pdf=form.cleaned_data[f"pdf_{language}"],
@@ -197,9 +198,28 @@ def task_edit(request, code=None):
                                     "the pictures again."))
     return render(request, "teach/task_edit.html", {
         "form": form, "task": problem,
+        "grades": curriculum.choices(),
+        "places": _place_rows(_places_from(request.POST) if request.method == "POST"
+                              else problem.places if problem else []),
         "pictures": pictures.names(problem) if problem else [],
         "pdfs": {s.language: True for s in problem.statements.all() if s.has_pdf}
         if problem else {}})
+
+
+def _places_from(data) -> list[str]:
+    """The rows of class and chapter dropdowns. A chapter of another class than
+    the one beside it (possible only without JavaScript) is left out."""
+    places = []
+    for grade, chapter in zip(data.getlist("grade"), data.getlist("chapter")):
+        found = curriculum.parse(chapter or grade)
+        if grade and found:
+            places.append(chapter if chapter and found[0] == grade else grade)
+    return [p for p in places if curriculum.parse(p)]
+
+
+def _place_rows(places) -> list[tuple[str, str]]:
+    """(class, place) for each row of dropdowns; always at least one row."""
+    return [(p.partition(":")[0], p) for p in places] or [("", "")]
 
 
 def _missing_pictures(task) -> set[str]:

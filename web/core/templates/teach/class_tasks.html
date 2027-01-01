@@ -15,13 +15,14 @@
 <form method="get" class="row" style="margin-bottom:1rem">
   <div class="grow"><input type="search" name="q" value="{{ query }}" placeholder="{% translate 'Search by title or code' %}" aria-label="{% translate 'Search by title or code' %}"></div>
   <select name="tag" style="width:auto" aria-label="{% translate 'Topics' %}"><option value="">{% translate "All topics" %}</option>{% for g in tags %}<option value="{{ g.slug }}"{% if g.slug == tag %} selected{% endif %}>{{ g.label }}</option>{% endfor %}</select>
+  {% include "core/_chapter_filter.html" %}
   <select name="level" style="width:auto" aria-label="{% translate 'Difficulty' %}"><option value="">{% translate "Any difficulty" %}</option>{% for v, l in levels %}<option value="{{ v }}"{% if v == level %} selected{% endif %}>{{ l }}</option>{% endfor %}</select>
   <label style="margin:0;text-transform:none;letter-spacing:0;padding-bottom:.5rem"><input type="checkbox" name="mine" value="1"{% if mine %} checked{% endif %}> {% translate "Only mine" %}</label>
   <button class="btn-plain">{% translate "Filter" %}</button></form>
 {% if page.paginator.count %}<form method="post">{% csrf_token %}<input type="hidden" name="action" value="add">
 <div class="wide"><table><thead><tr><th></th><th>{% translate "Task" %}</th><th class="hide-sm">{% translate "Topics" %}</th><th>{% translate "Difficulty" %}</th><th class="hide-sm">{% translate "Author" %}</th></tr></thead><tbody>
 {% for p in page %}<tr><td><input type="checkbox" name="problem" value="{{ p.pk }}" id="p{{ p.pk }}"></td>
-  <td><label for="p{{ p.pk }}" style="all:unset;cursor:pointer">{{ p.label }}</label> <a href="{{ p.get_absolute_url }}" target="_blank" class="hint">{% translate "view" %}</a>{% if not p.is_public %} <span class="v v-SK">{% translate "PRIVATE" %}</span>{% endif %}</td>
+  <td><label for="p{{ p.pk }}" style="all:unset;cursor:pointer">{{ p.label }}</label> <a href="{{ p.get_absolute_url }}" target="_blank" class="hint">{% translate "view" %}</a>{% if not p.is_public %} <span class="v v-SK">{% translate "PRIVATE" %}</span>{% endif %}{% include "core/_places.html" %}</td>
   <td class="hide-sm">{% for g in p.tags.all %}<span class="tag">{{ g.label }}</span>{% endfor %}</td><td>{{ p.get_difficulty_display|default:"—" }}</td><td class="hide-sm">{{ p.owner.first_name|default:p.owner.username|default:"—" }}</td></tr>{% endfor %}</tbody></table></div>
 <p><button type="submit">{% translate "Add ticked tasks" %}</button>{% if page.has_other_pages %} <span class="hint">{% translate "Add them before you go to another page." %}</span>{% endif %}</p></form>
 {% include "core/_pages.html" %}

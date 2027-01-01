@@ -2287,3 +2287,117 @@ class StartingCodeTests(TestCase):
         from core.forms import LANGUAGE_TEMPLATES
         self.assertEqual(LANGUAGE_TEMPLATES["py3"], "")
         self.assertIn("int main()", LANGUAGE_TEMPLATES["cpp17"])
+
+
+class ChapterTests(TeacherBase):
+    """Class and book chapter: dropdowns, filters, packages."""
+
+    def choose(self, task, *rows, **more):
+        self.client.force_login(self.ann)
+        return self.client.post(f"/teacher/tasks/{task.code}/edit/", {
+            "title": "Square", "statement_el": "x", "time_limit": "1", "memory_limit_mb": "256",
+            "grade": [g for g, _c in rows], "chapter": [c for _g, c in rows], **more})
+
+    def spec(self, task):
+        import json
+        return json.loads((task.package_dir / "problem.json").read_text())
+
+    def test_curriculum(self):
+        from core import curriculum
+        self.assertEqual(list(curriculum.GRADES), ["c-gym", "a-lyk", "b-lyk", "c-lyk"])
+        for good, found in (("b-lyk:7.1.3", ("b-lyk", "7.1.3")), ("B-LYK:\u03927.1.3", ("b-lyk", "7.1.3")),
+                            ("b-lyk:B7.1.3", ("b-lyk", "7.1.3")), ("c-lyk", ("c-lyk", ""))):
+            self.assertEqual(curriculum.parse(good), found)
+        for bad in ("", "d-lyk", "b-lyk:7.7", "c-gym:9", None, 7, ["b-lyk"], "b-lyk:7.1.3.1"):
+            self.assertIsNone(curriculum.parse(bad))
+        self.assertEqual(curriculum.chapter_label("c-lyk", "7.6"),
+                         "\u03937.6 Αλγόριθμοι Ταξινόμησης (Sorting Algorithms)")
+
+    def test_choose_change_and_clear(self):
+        task = self.task(self.ann)
+        for rows, places in (([("b-lyk", "b-lyk:7.1.3")], ["b-lyk:7.1.3"]),
+                             ([("c-lyk", "c-lyk:7.6"), ("a-lyk", "a-lyk:7.4"), ("", "")],
+                              ["a-lyk:7.4", "c-lyk:7.6"]),
+                             ([("a-lyk", "")], ["a-lyk"]),
+                             ([("a-lyk", ""), ("a-lyk", "a-lyk:7.5")], ["a-lyk:7.5"]),
+                             ([("a-lyk", "b-lyk:7.1.3")], ["a-lyk"]),      # no JavaScript
+                             ([("", "b-lyk:7.1.3")], []), ([("x", "<b>")], []), ([("", "")], [])):
+            with self.subTest(rows=rows):
+                self.assertEqual(self.choose(task, *rows).status_code, 302)
+                task = Problem.objects.get(pk=task.pk)
+                self.assertEqual(task.places, places)
+                self.assertEqual(self.spec(task)["chapters"], places)
+
+    def test_choice_survives_a_mistake_and_other_edits(self):
+        task = self.task(self.ann)
+        page = self.choose(task, ("b-lyk", "b-lyk:7.1.3"), title="")
+        self.assertContains(page, 'value="b-lyk:7.1.3" selected')
+        self.choose(task, ("b-lyk", "b-lyk:7.1.3"))
+        self.save_tests(task.code, [("100", "min", [("1", "1")])])
+        self.assertEqual(Problem.objects.get(pk=task.pk).places, ["b-lyk:7.1.3"])
+        self.assertEqual(self.spec(task)["chapters"], ["b-lyk:7.1.3"])
+        page = self.client.get(f"/teacher/tasks/{task.code}/edit/")
+        self.assertContains(page, 'value="b-lyk:7.1.3" selected')
+
+    def test_filters(self):
+        one, two, three = (self.task(self.ann, title=t, is_public=True) for t in ("One", "Two", "Three"))
+        one.set_places(["b-lyk:7.1.3", "a-lyk:7.4"])
+        two.set_places(["b-lyk:7.1.4"])
+        hidden = self.task(self.bob, title="Hidden")
+        hidden.set_places(["c-lyk:7.9"])
+        room = self.classroom(self.ann)
+        for url, user in (("/", None), (f"/teacher/classes/{room.pk}/tasks/", self.ann)):
+            self.client.logout()
+            if user:
+                self.client.force_login(user)
+            for query, titles in (("", {"One", "Two", "Three"}), ("grade=b-lyk", {"One", "Two"}),
+                                  ("grade=b-lyk&chapter=b-lyk:7.1.3", {"One"}),
+                                  ("grade=a-lyk&chapter=b-lyk:7.1.3", {"One"}),
+                                  ("chapter=b-lyk:7.1.4", {"Two"}), ("grade=c-lyk", set()),
+                                  ("grade=nope&chapter=%00", {"One", "Two", "Three"}),
+                                  ("grade=b-lyk&q=two", {"Two"})):
+                with self.subTest(url=url, query=query):
+                    page = self.client.get(f"{url}?{query}")
+                    self.assertEqual({p.title for p in page.context["page"]}, titles)
+                    self.assertNotContains(page, "c-lyk:7.9")
+        self.assertContains(self.client.get("/"), "b-lyk:7.1.4")
+        self.assertNotContains(self.client.get("/"), "b-lyk:7.1.5")
+
+    def test_packages(self):
+        import json, tempfile
+        from pathlib import Path
+        from core.packages import import_package
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            (root / "tests").mkdir()
+            (root / "tests/01.in").write_text("1\n")
+            (root / "tests/01.ans").write_text("1\n")
+
+            def load(**more):
+                (root / "problem.json").write_text(json.dumps({"code": "ch", "title": "Ch", **more}))
+                problem, warnings, _ = import_package(root)
+                return Problem.objects.get(pk=problem.pk), warnings
+            problem, warnings = load(chapters=["b-lyk:\u03927.1.3", "b-lyk:99", 5])
+            self.assertEqual(problem.places, ["b-lyk:7.1.3"])
+            self.assertIn("b-lyk:99, 5", warnings[0])
+            Problem.objects.update(tests_changed_at=None)
+            problem, warnings = load(chapters=["c-lyk"])
+            self.assertEqual((problem.places, warnings), (["c-lyk"], []))
+            self.assertIsNone(problem.tests_changed_at)      # nothing to grade again
+            self.assertEqual(load()[0].places, ["c-lyk"])
+            self.assertEqual(len(load(chapters="c-lyk")[1]), 1)
+
+    def test_setchapters_command(self):
+        from io import StringIO
+        from django.core.management import CommandError, call_command
+        one, two = self.task(self.ann, title="One"), self.task(self.ann, title="Two")
+        two.set_places(["c-lyk"])
+        out = StringIO()
+        call_command("setchapters", f"{one.code}=b-lyk:7.1.3,a-lyk:7.4", f"{two.code}=a-lyk",
+                     "nothere=a-lyk", stdout=out)
+        self.assertIn("filed: 1", out.getvalue())
+        self.assertEqual(Problem.objects.get(pk=one.pk).places, ["a-lyk:7.4", "b-lyk:7.1.3"])
+        self.assertEqual(Problem.objects.get(pk=two.pk).places, ["c-lyk"])
+        self.assertEqual(self.spec(one)["chapters"], ["a-lyk:7.4", "b-lyk:7.1.3"])
+        with self.assertRaises(CommandError):
+            call_command("setchapters", f"{one.code}=b-lyk:8")

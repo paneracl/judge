@@ -14,9 +14,10 @@
 </nav>
 {% endif %}
 
-{% if all_tags %}<form method="get" class="row" style="margin:0 0 1rem" role="search">
+{% if all_tags or grades %}<form method="get" class="row" style="margin:0 0 1rem" role="search">
   {% if active_tag %}<input type="hidden" name="tag" value="{{ active_tag.slug }}">{% endif %}
   <div class="grow"><input type="search" name="q" value="{{ query }}" placeholder="{% translate 'Search by title or code' %}" aria-label="{% translate 'Search by title or code' %}"></div>
+  {% include "core/_chapter_filter.html" %}
   <select name="level" style="width:auto" aria-label="{% translate 'Difficulty' %}"><option value="">{% translate "Any difficulty" %}</option>{% for v, l in levels %}<option value="{{ v }}"{% if v == level %} selected{% endif %}>{{ l }}</option>{% endfor %}</select>
   <button class="btn-plain">{% translate "Search" %}</button></form>
 {% endif %}
@@ -34,7 +35,7 @@
     <tr>
       <td class="mono"><a href="{{ p.get_absolute_url }}">{{ p.code }}</a>
         {% if not p.is_public %}<span class="v v-SK">{% translate "PRIVATE" %}</span>{% endif %}</td>
-      <td>{{ p.label }}</td>
+      <td>{{ p.label }}{% include "core/_places.html" %}</td>
       <td class="hide-sm">{% for tag in p.tags.all %}<a class="tag" href="?tag={{ tag.slug }}">{{ tag.label }}</a>{% endfor %}</td>
       <td class="hide-sm">{{ p.get_difficulty_display|default:"—" }}</td>
       <td class="mono hide-sm">{{ p.time_limit|floatformat:"-2" }}s / {{ p.memory_limit_mb }}MB</td>
@@ -47,7 +48,7 @@
   </tbody>
 </table>
 {% include "core/_pages.html" %}
-{% elif query or level %}
+{% elif query or level or grade %}
 <p class="empty">{% translate "No problems match." %}
   <a href="{% url 'problem_list' %}">{% translate "Show all problems" %}</a>.</p>
 {% elif active_tag %}
