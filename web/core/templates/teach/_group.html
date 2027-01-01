@@ -1,0 +1,12 @@
+{% load i18n l10n %}<div class="group">
+  <div class="row">
+    <strong style="padding-bottom:.5rem">{% translate "Group" %} <span class="gno">{{ number }}</span></strong>
+    <div style="width:7rem"><label>{% translate "Points" %}<input type="number" name="g_points" min="0" max="1000" step="any" value="{{ g.points|unlocalize }}"></label></div>
+    <div class="grow"><label>{% translate "How points are given" %}<select name="g_mode">
+      <option value="min">{% translate "All tests must pass" %}</option>
+      <option value="sum"{% if g.aggregation == "sum" %} selected{% endif %}>{% translate "Each test gives a share" %}</option></select></label></div>
+  </div>
+  <div class="tests">{% for t in g.tests %}{% include "teach/_test.html" with group=index %}{% endfor %}</div>
+  <p class="row" style="margin:.8rem 0 0"><button type="button" class="btn-plain btn-small" data-do="add-test">{% translate "Add test" %}</button>
+  <button type="button" class="linkbtn" data-do="drop-group" style="font-size:.85rem">{% translate "Remove group" %}</button></p>
+</div>

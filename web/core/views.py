@@ -18,6 +18,7 @@ from django.utils import timezone
 from django.utils.translation import gettext as _
 
 from . import statements as statements_module
+from .access import can_edit_problem, can_view_problem
 import json
 
 from .forms import LANGUAGE_TEMPLATES, RegisterForm, SubmitForm, submit_form_for
@@ -62,7 +63,7 @@ def problem_list(request):
 
 def problem_detail(request, code):
     problem = get_object_or_404(Problem, code=code)
-    if not problem.is_public and not request.user.is_staff:
+    if not can_view_problem(request.user, problem):
         raise Http404
     form, editing = submit_form_for(request, problem)
     return _problem_page(request, problem, form, editing)
@@ -87,6 +88,7 @@ def _problem_page(request, problem, form, editing=None):
     statement, all_statements = statements_module.pick(problem, request)
     return render(request, "core/problem_detail.html", {
         "problem": problem,
+        "can_edit": can_edit_problem(request.user, problem),
         "recent": recent,
         "form": form,
         "editing": editing,
@@ -100,7 +102,7 @@ def _problem_page(request, problem, form, editing=None):
 def problem_statement_pdf(request, code, language):
     """Public-problem PDF. Contest problems go through the contest view."""
     problem = get_object_or_404(Problem, code=code)
-    if not problem.is_public and not request.user.is_staff:
+    if not can_view_problem(request.user, problem):
         raise Http404
     return statements_module.serve_pdf(problem, language, request)
 
@@ -108,7 +110,7 @@ def problem_statement_pdf(request, code, language):
 @login_required
 def submit(request, code):
     problem = get_object_or_404(Problem, code=code)
-    if not problem.is_public and not request.user.is_staff:
+    if not can_view_problem(request.user, problem):
         raise Http404
 
     if request.method != "POST":
@@ -138,7 +140,7 @@ def submit(request, code):
                              "Take a moment, then try again.") % {"n": cap})
             return _problem_page(request, problem, form)
 
-    if not problem.package_exists:
+    if not (problem.package_exists and problem.test_count):
         messages.error(request, _("This problem has no test data installed yet."))
         return _problem_page(request, problem, form)
 
@@ -223,7 +225,7 @@ def submission_detail(request, pk):
             subtask.visible_tests = []
 
     message = submission.message
-    if not request.user.is_staff:
+    if not can_edit_problem(request.user, submission.problem):
         sample_test = _sample_test_for(submission.problem)
         for subtask in subtasks:
             for test in subtask.visible_tests:
@@ -281,7 +283,7 @@ def run_code(request, code):
     sandbox and limits as judging.
     """
     problem = get_object_or_404(Problem, code=code)
-    if not problem.is_public and not request.user.is_staff:
+    if not can_view_problem(request.user, problem):
         raise Http404
     return _run_code_for(request, problem)
 

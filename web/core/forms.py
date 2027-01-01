@@ -96,7 +96,9 @@ class ProblemPackageForm(forms.Form):
     archive = forms.FileField(label="Problem package (.zip)")
     code = forms.SlugField(required=False, max_length=64,
                            help_text="Leave blank to use the code in problem.json.")
-    replace = forms.BooleanField(required=False, initial=True,
+    # Off by default: with many teachers, a code that is already taken usually
+    # belongs to somebody else's problem.
+    replace = forms.BooleanField(required=False, initial=False,
                                  label="Replace if it already exists")
 
 

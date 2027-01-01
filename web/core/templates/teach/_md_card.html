@@ -1,0 +1,19 @@
+{% load i18n %}<div class="stmt-card">
+  <input type="hidden" name="format_{{ code }}" value="md">
+  <div class="md-toolbar" data-for="id_statement_{{ code }}">
+    <button type="button" data-md="bold" title="{% translate 'Bold' %}">B</button>
+    <button type="button" data-md="italic" title="{% translate 'Italic' %}"><em>I</em></button>
+    <button type="button" data-md="h2" title="{% translate 'Heading' %}">H</button>
+    <button type="button" data-md="ul" title="{% translate 'List' %}">•</button>
+    <button type="button" data-md="table" title="{% translate 'Table' %}">⊞</button>
+    <button type="button" data-md="imath" title="{% translate 'Formula' %}">$x$</button>
+    <span class="spacer"></span>
+    <button type="button" class="md-tab active" data-tab="write">{% translate "Write" %}</button>
+    <button type="button" class="md-tab" data-tab="preview">{% translate "Preview" %}</button>
+  </div>
+  <div class="md-pane">
+    <textarea class="md-editor" id="id_statement_{{ code }}" name="statement_{{ code }}" aria-label="{{ label }}">
+{{ value|default_if_none:"" }}</textarea>
+    <div class="md-preview statement"></div>
+  </div>
+</div>

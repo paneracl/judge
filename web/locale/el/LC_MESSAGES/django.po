@@ -693,3 +693,582 @@ msgid ""
 "Too many wrong attempts? Sign-in opens again by itself after about 15 minutes."
 msgstr ""
 "Πολλές λάθος προσπάθειες; Η σύνδεση ανοίγει ξανά μόνη της σε περίπου 15 λεπτά."
+
+msgid "Class created. Give the code to your students, then add tasks."
+msgstr "Η τάξη δημιουργήθηκε. Δώστε τον κωδικό στους μαθητές σας και μετά προσθέστε προβλήματα."
+
+msgid "Give the class a name."
+msgstr "Δώστε όνομα στην τάξη."
+
+#, python-format
+msgid "New code: %(code)s. The old one no longer works."
+msgstr "Νέος κωδικός: %(code)s. Ο παλιός δεν ισχύει πια."
+
+msgid "The student was removed from the class. Their account and solutions stay."
+msgstr "Ο μαθητής αφαιρέθηκε από την τάξη. Ο λογαριασμός και οι λύσεις του παραμένουν."
+
+#, python-format
+msgid "Tasks added: %(n)d."
+msgstr "Προστέθηκαν προβλήματα: %(n)d."
+
+msgid "Tick at least one task first."
+msgstr "Επιλέξτε πρώτα τουλάχιστον ένα πρόβλημα."
+
+msgid "The task was removed from the class."
+msgstr "Το πρόβλημα αφαιρέθηκε από την τάξη."
+
+msgid "Deadline saved."
+msgstr "Η προθεσμία αποθηκεύτηκε."
+
+msgid "That date was not understood."
+msgstr "Η ημερομηνία δεν είναι έγκυρη."
+
+msgid "Yellow: reached after the deadline."
+msgstr "Κίτρινο: επιτεύχθηκε μετά την προθεσμία."
+
+msgid "That code doesn't match an open class. Check it with your teacher."
+msgstr "Ο κωδικός δεν αντιστοιχεί σε ανοιχτή τάξη. Έλεγξέ τον με τον καθηγητή σου."
+
+msgid "Write your full name, so that your teacher knows who you are."
+msgstr "Γράψε το ονοματεπώνυμό σου, για να ξέρει ο καθηγητής σου ποιος είσαι."
+
+#, python-format
+msgid "You are in the class %(name)s."
+msgstr "Είσαι στην τάξη %(name)s."
+
+msgid "You left the class."
+msgstr "Αποχώρησες από την τάξη."
+
+msgid "Easy"
+msgstr "Εύκολο"
+
+msgid "Medium"
+msgstr "Μέτριο"
+
+msgid "Hard"
+msgstr "Δύσκολο"
+
+msgid "Difficulty"
+msgstr "Δυσκολία"
+
+msgid "Task created. Now add its tests."
+msgstr "Το πρόβλημα δημιουργήθηκε. Τώρα προσθέστε τα τεστ του."
+
+msgid "Saved."
+msgstr "Αποθηκεύτηκε."
+
+msgid "Write a statement and add at least one test first."
+msgstr "Γράψτε πρώτα εκφώνηση και προσθέστε τουλάχιστον ένα τεστ."
+
+msgid "The task is now public."
+msgstr "Το πρόβλημα είναι πλέον δημόσιο."
+
+msgid "The task is now private. Classes that use it keep it."
+msgstr "Το πρόβλημα είναι πλέον ιδιωτικό. Οι τάξεις που το χρησιμοποιούν το κρατούν."
+
+#, python-format
+msgid "%(n)d submissions are being graded again."
+msgstr "Βαθμολογούνται ξανά %(n)d υποβολές."
+
+msgid "Students have already used this task, so it can't be deleted. Make it private instead."
+msgstr "Το πρόβλημα έχει ήδη χρησιμοποιηθεί από μαθητές και δεν μπορεί να διαγραφεί. Κάντε το ιδιωτικό."
+
+msgid "The task was deleted."
+msgstr "Το πρόβλημα διαγράφηκε."
+
+#, python-format
+msgid "The file was not accepted: %(why)s"
+msgstr "Το αρχείο δεν έγινε δεκτό: %(why)s"
+
+msgid "Tests saved."
+msgstr "Τα τεστ αποθηκεύτηκαν."
+
+#, python-format
+msgid "The groups add up to %(n)g points, not 100."
+msgstr "Οι ομάδες έχουν άθροισμα %(n)g μονάδες, όχι 100."
+
+msgid "Points must be a number from 0 to 1000."
+msgstr "Οι μονάδες πρέπει να είναι αριθμός από 0 έως 1000."
+
+msgid "The form was incomplete. Please try again."
+msgstr "Η φόρμα ήταν ελλιπής. Δοκιμάστε ξανά."
+
+msgid "Every test needs an expected output."
+msgstr "Κάθε τεστ χρειάζεται αναμενόμενη έξοδο."
+
+msgid "Add at least one test."
+msgstr "Προσθέστε τουλάχιστον ένα τεστ."
+
+#, python-format
+msgid "At most %(n)d tests are allowed."
+msgstr "Επιτρέπονται το πολύ %(n)d τεστ."
+
+msgid "this is not a zip file."
+msgstr "δεν είναι αρχείο zip."
+
+msgid "Task created."
+msgstr "Το πρόβλημα δημιουργήθηκε."
+
+msgid "School"
+msgstr "Σχολείο"
+
+msgid "The invitation was cancelled."
+msgstr "Η πρόσκληση ακυρώθηκε."
+
+#, python-format
+msgid "%(name)s is no longer a teacher."
+msgstr "Ο λογαριασμός %(name)s δεν είναι πλέον λογαριασμός καθηγητή."
+
+msgid "You are already a teacher. Sign out first if the invitation is for someone else."
+msgstr "Είστε ήδη καθηγητής. Αν η πρόσκληση είναι για άλλον, αποσυνδεθείτε πρώτα."
+
+msgid "Classes"
+msgstr "Τάξεις"
+
+msgid "Teacher"
+msgstr "Καθηγητής"
+
+msgid "Task"
+msgstr "Πρόβλημα"
+
+msgid "Deadline"
+msgstr "Προθεσμία"
+
+msgid "PASSED"
+msgstr "ΕΛΗΞΕ"
+
+msgid "Your teacher hasn't added any tasks yet."
+msgstr "Ο καθηγητής σου δεν έχει προσθέσει ακόμη προβλήματα."
+
+msgid "Leave this class? Your solutions stay in your account."
+msgstr "Αποχώρηση από την τάξη; Οι λύσεις σου μένουν στον λογαριασμό σου."
+
+msgid "Leave class"
+msgstr "Αποχώρηση από την τάξη"
+
+msgid "My classes"
+msgstr "Οι τάξεις μου"
+
+msgid "Class"
+msgstr "Τάξη"
+
+msgid "Join a class"
+msgstr "Εγγραφή σε τάξη"
+
+msgid "Code from your teacher"
+msgstr "Κωδικός από τον καθηγητή σου"
+
+msgid "Your teacher will see your name and your solutions to the tasks of the class."
+msgstr "Ο καθηγητής σου θα βλέπει το όνομά σου και τις λύσεις σου στα προβλήματα της τάξης."
+
+msgid "Join"
+msgstr "Εγγραφή"
+
+msgid "PRIVATE"
+msgstr "ΙΔΙΩΤΙΚΟ"
+
+msgid "Manage this task"
+msgstr "Διαχείριση προβλήματος"
+
+msgid "Group"
+msgstr "Ομάδα"
+
+msgid "Points"
+msgstr "Μονάδες"
+
+msgid "How points are given"
+msgstr "Πώς δίνονται οι μονάδες"
+
+msgid "All tests must pass"
+msgstr "Πρέπει να περάσουν όλα τα τεστ"
+
+msgid "Each test gives a share"
+msgstr "Κάθε τεστ δίνει μέρος των μονάδων"
+
+msgid "Add test"
+msgstr "Προσθήκη τεστ"
+
+msgid "Remove group"
+msgstr "Αφαίρεση ομάδας"
+
+msgid "Bold"
+msgstr "Έντονα"
+
+msgid "Italic"
+msgstr "Πλάγια"
+
+msgid "Heading"
+msgstr "Επικεφαλίδα"
+
+msgid "List"
+msgstr "Λίστα"
+
+msgid "Table"
+msgstr "Πίνακας"
+
+msgid "Formula"
+msgstr "Μαθηματικός τύπος"
+
+msgid "Write"
+msgstr "Κείμενο"
+
+msgid "Preview"
+msgstr "Προεπισκόπηση"
+
+msgid "Teachers"
+msgstr "Καθηγητές"
+
+msgid "Guide"
+msgstr "Οδηγός"
+
+#, python-format
+msgid "Test %(name)s: large file (%(kb)s KB), kept as it is."
+msgstr "Τεστ %(name)s: μεγάλο αρχείο (%(kb)s KB), παραμένει όπως είναι."
+
+msgid "Input"
+msgstr "Είσοδος"
+
+msgid "Remove test"
+msgstr "Αφαίρεση τεστ"
+
+msgid "Only mine"
+msgstr "Μόνο δικά μου"
+
+msgid "New class"
+msgstr "Νέα τάξη"
+
+msgid "e.g. B4 Computing 2026–27"
+msgstr "π.χ. Β4 Πληροφορική 2026–27"
+
+msgid "Students"
+msgstr "Μαθητές"
+
+msgid "ARCHIVED"
+msgstr "ΑΡΧΕΙΟ"
+
+msgid "Students open “Classes” and type this code:"
+msgstr "Οι μαθητές ανοίγουν τις «Τάξεις» και γράφουν αυτόν τον κωδικό:"
+
+msgid "Joining is closed."
+msgstr "Οι εγγραφές είναι κλειστές."
+
+msgid "Close joining"
+msgstr "Κλείσιμο εγγραφών"
+
+msgid "Open joining"
+msgstr "Άνοιγμα εγγραφών"
+
+msgid "Results"
+msgstr "Αποτελέσματα"
+
+msgid "Download for Excel"
+msgstr "Λήψη για Excel"
+
+#, python-format
+msgid "The tests of “%(title)s” changed after some of these solutions were graded."
+msgstr "Τα τεστ του «%(title)s» άλλαξαν αφού βαθμολογήθηκαν ορισμένες από αυτές τις λύσεις."
+
+msgid "Student"
+msgstr "Μαθητής"
+
+msgid "Best score for each task. Click a score to read the code. An outlined score was reached after the deadline."
+msgstr "Καλύτερη βαθμολογία σε κάθε πρόβλημα. Πατήστε μια βαθμολογία για να δείτε τον κώδικα. Βαθμολογία με περίγραμμα επιτεύχθηκε μετά την προθεσμία."
+
+msgid "No tasks yet. Press “Choose tasks”."
+msgstr "Δεν υπάρχουν ακόμη προβλήματα. Πατήστε «Επιλογή προβλημάτων»."
+
+msgid "No students yet. Give them the code above."
+msgstr "Δεν υπάρχουν ακόμη μαθητές. Δώστε τους τον πιο πάνω κωδικό."
+
+msgid "Class settings"
+msgstr "Ρυθμίσεις τάξης"
+
+msgid "Name"
+msgstr "Όνομα"
+
+msgid "Use this class again"
+msgstr "Επαναφορά τάξης"
+
+msgid "Archive class"
+msgstr "Αρχειοθέτηση τάξης"
+
+msgid "An archived class keeps its results, but nobody can join."
+msgstr "Μια τάξη στο αρχείο κρατά τα αποτελέσματά της, αλλά δεν δέχεται εγγραφές."
+
+msgid "Remove a student"
+msgstr "Αφαίρεση μαθητή"
+
+msgid "Remove"
+msgstr "Αφαίρεση"
+
+msgid "In this class"
+msgstr "Σε αυτή την τάξη"
+
+msgid "Deadline (optional)"
+msgstr "Προθεσμία (προαιρετικά)"
+
+msgid "Save"
+msgstr "Αποθήκευση"
+
+msgid "Library"
+msgstr "Βιβλιοθήκη"
+
+msgid "Search by title"
+msgstr "Αναζήτηση με τίτλο"
+
+msgid "Any difficulty"
+msgstr "Κάθε δυσκολία"
+
+msgid "Filter"
+msgstr "Φίλτρο"
+
+msgid "Author"
+msgstr "Δημιουργός"
+
+msgid "view"
+msgstr "προβολή"
+
+msgid "Add ticked tasks"
+msgstr "Προσθήκη επιλεγμένων"
+
+msgid "No other tasks match."
+msgstr "Δεν βρέθηκαν άλλα προβλήματα."
+
+#, python-format
+msgid "You are signed in as <strong>%(u)s</strong>. This account will become a teacher account and keep everything it has."
+msgstr "Έχετε συνδεθεί ως <strong>%(u)s</strong>. Ο λογαριασμός αυτός θα γίνει λογαριασμός καθηγητή και θα κρατήσει ό,τι έχει."
+
+msgid "Make this a teacher account"
+msgstr "Μετατροπή σε λογαριασμό καθηγητή"
+
+#, python-format
+msgid "Welcome, %(n)s. Choose a username and a password."
+msgstr "Καλώς ήρθατε, %(n)s. Επιλέξτε όνομα χρήστη και κωδικό."
+
+#, python-format
+msgid "Already registered? <a href=\"%(login_url)s?next=%(path)s\">Sign in</a> and this account becomes a teacher account."
+msgstr "Έχετε ήδη λογαριασμό; <a href=\"%(login_url)s?next=%(path)s\">Συνδεθείτε</a> και θα γίνει λογαριασμός καθηγητή."
+
+#, python-format
+msgid "Send this link to <strong>%(name)s</strong>, at their school email address. It works once, for %(days)s days. It is shown only now."
+msgstr "Στείλτε αυτόν τον σύνδεσμο στον/στην <strong>%(name)s</strong>, στο σχολικό email. Λειτουργεί μία φορά, για %(days)s μέρες. Εμφανίζεται μόνο τώρα."
+
+msgid "Invite a teacher"
+msgstr "Πρόσκληση καθηγητή"
+
+msgid "Waiting"
+msgstr "Σε αναμονή"
+
+msgid "Expired"
+msgstr "Έληξε"
+
+#, python-format
+msgid "until %(d)s"
+msgstr "μέχρι %(d)s"
+
+msgid "Cancel"
+msgstr "Ακύρωση"
+
+msgid "Accounts"
+msgstr "Λογαριασμοί"
+
+msgid "administrator"
+msgstr "διαχειριστής"
+
+msgid "Turn this teacher back into an ordinary account? Their tasks and classes stay."
+msgstr "Να γίνει ξανά απλός λογαριασμός; Τα προβλήματα και οι τάξεις παραμένουν."
+
+msgid "New task"
+msgstr "Νέο πρόβλημα"
+
+msgid "Step 1 of 2: the text. The tests come next. The task stays private until you publish it."
+msgstr "Βήμα 1 από 2: το κείμενο. Ακολουθούν τα τεστ. Το πρόβλημα μένει ιδιωτικό μέχρι να το δημοσιεύσετε."
+
+msgid "Statement in Greek"
+msgstr "Εκφώνηση στα Ελληνικά"
+
+msgid "Statement in English (optional)"
+msgstr "Εκφώνηση στα Αγγλικά (προαιρετικά)"
+
+msgid "Save and add tests"
+msgstr "Αποθήκευση και προσθήκη τεστ"
+
+msgid "PUBLIC"
+msgstr "ΔΗΜΟΣΙΟ"
+
+msgid "Everyone can solve it and every teacher can use it."
+msgstr "Μπορούν να το λύσουν όλοι και να το χρησιμοποιήσει κάθε καθηγητής."
+
+msgid "Only you and the classes you add it to can see it."
+msgstr "Το βλέπετε μόνο εσείς και οι τάξεις στις οποίες το προσθέτετε."
+
+msgid "Edit tests"
+msgstr "Επεξεργασία τεστ"
+
+msgid "Open as a student"
+msgstr "Άνοιγμα ως μαθητής"
+
+msgid "Write the statement."
+msgstr "Γράψτε την εκφώνηση."
+
+#, python-format
+msgid "Tests: %(n)s, points: %(p)s."
+msgstr "Τεστ: %(n)s, μονάδες: %(p)s."
+
+msgid "Add tests."
+msgstr "Προσθέστε τεστ."
+
+msgid "Your own solution was accepted."
+msgstr "Η δική σας λύση έγινε δεκτή."
+
+msgid "Submit your own correct solution. It is the easiest way to find a mistake in the tests."
+msgstr "Υποβάλετε μια δική σας σωστή λύση. Είναι ο ευκολότερος τρόπος να βρείτε λάθος στα τεστ."
+
+msgid "Make private"
+msgstr "Να γίνει ιδιωτικό"
+
+msgid "Publish"
+msgstr "Δημοσίευση"
+
+msgid "Grade them again"
+msgstr "Νέα βαθμολόγηση"
+
+msgid "Used in:"
+msgstr "Χρησιμοποιείται σε:"
+
+msgid "Delete this task and its tests? This cannot be undone."
+msgstr "Διαγραφή του προβλήματος και των τεστ του; Δεν αναιρείται."
+
+msgid "Delete task"
+msgstr "Διαγραφή προβλήματος"
+
+msgid "Upload a zip"
+msgstr "Μεταφόρτωση zip"
+
+msgid "Your classes use this. Share it with other teachers?"
+msgstr "Το χρησιμοποιούν τάξεις σας. Θέλετε να το μοιραστείτε και με άλλους καθηγητές;"
+
+msgid "No tasks yet. Press “New task” to write your first one."
+msgstr "Δεν έχετε ακόμη προβλήματα. Πατήστε «Νέο πρόβλημα» για το πρώτο σας."
+
+msgid "Each test is an input and the output you expect for it. The first test is the example: students can see it. All the others stay hidden."
+msgstr "Κάθε τεστ είναι μια είσοδος και η έξοδος που περιμένετε γι’ αυτήν. Το πρώτο τεστ είναι το παράδειγμα: το βλέπουν οι μαθητές. Όλα τα άλλα μένουν κρυφά."
+
+msgid "Save tests"
+msgstr "Αποθήκευση τεστ"
+
+msgid "Add group"
+msgstr "Προσθήκη ομάδας"
+
+msgid "Total points:"
+msgstr "Σύνολο μονάδων:"
+
+msgid "One group is enough for most tasks. Use more to give part of the points, for example 40 for small numbers and 60 for large ones."
+msgstr "Για τα περισσότερα προβλήματα αρκεί μία ομάδα. Χρησιμοποιήστε περισσότερες για να δίνετε μέρος των μονάδων, π.χ. 40 για μικρούς αριθμούς και 60 για μεγάλους."
+
+msgid "Some tests of this task belong to more than one group, so it can only be changed by uploading a zip."
+msgstr "Ορισμένα τεστ ανήκουν σε περισσότερες από μία ομάδες, γι’ αυτό αλλάζουν μόνο με μεταφόρτωση zip."
+
+msgid "Replace everything with a zip file"
+msgstr "Αντικατάσταση όλων με αρχείο zip"
+
+msgid "For large tests. The zip has problem.json and a tests folder with 01.in, 01.ans and so on."
+msgstr "Για μεγάλα τεστ. Το zip περιέχει το problem.json και φάκελο tests με 01.in, 01.ans κ.ο.κ."
+
+msgid "Upload"
+msgstr "Μεταφόρτωση"
+
+msgid "For tasks prepared on your computer. To write one here instead, use “New task”."
+msgstr "Για προβλήματα που ετοιμάσατε στον υπολογιστή σας. Για να γράψετε ένα εδώ, πατήστε «Νέο πρόβλημα»."
+
+msgid "Zip file"
+msgstr "Αρχείο zip"
+
+msgid "Code (optional)"
+msgstr "Κωδικός προβλήματος (προαιρετικά)"
+
+msgid "Leave it empty to use the code in problem.json. Choose another if that one is taken."
+msgstr "Αφήστε το κενό για να χρησιμοποιηθεί ο κωδικός του problem.json. Επιλέξτε άλλον αν υπάρχει ήδη."
+
+msgid "Time limit (seconds)"
+msgstr "Όριο χρόνου (δευτερόλεπτα)"
+
+msgid "Memory limit (MB)"
+msgstr "Όριο μνήμης (MB)"
+
+msgid "Welcome. You now have a teacher account."
+msgstr "Καλώς ήρθατε. Έχετε πλέον λογαριασμό καθηγητή."
+
+msgid "Tasks"
+msgstr "Προβλήματα"
+
+msgid "Your full name"
+msgstr "Το ονοματεπώνυμό σου"
+
+msgid "No problems yet. A teacher adds them from the Teacher menu."
+msgstr "Δεν υπάρχουν ακόμη προβλήματα. Τα προσθέτει ένας καθηγητής από το μενού «Καθηγητής»."
+
+msgid "My tasks"
+msgstr "Τα προβλήματά μου"
+
+msgid "Expected output"
+msgstr "Αναμενόμενη έξοδος"
+
+msgid "All classes"
+msgstr "Όλες οι τάξεις"
+
+msgid "All teachers"
+msgstr "Όλοι οι καθηγητές"
+
+msgid "Create class"
+msgstr "Δημιουργία τάξης"
+
+msgid "No classes yet."
+msgstr "Δεν υπάρχουν ακόμη τάξεις."
+
+msgid "New code"
+msgstr "Νέος κωδικός"
+
+msgid "Choose tasks"
+msgstr "Επιλογή προβλημάτων"
+
+msgid "Solved by"
+msgstr "Το έλυσαν"
+
+msgid "Rename"
+msgstr "Μετονομασία"
+
+msgid "All topics"
+msgstr "Όλες οι ενότητες"
+
+msgid "Teacher account"
+msgstr "Λογαριασμός καθηγητή"
+
+msgid "This invitation has expired or was already used. Ask for a new one."
+msgstr "Η πρόσκληση έληξε ή έχει ήδη χρησιμοποιηθεί. Ζητήστε νέα."
+
+msgid "Create link"
+msgstr "Δημιουργία συνδέσμου"
+
+msgid "Edit task"
+msgstr "Επεξεργασία προβλήματος"
+
+msgid "Edit text"
+msgstr "Επεξεργασία κειμένου"
+
+msgid "It has a statement."
+msgstr "Έχει εκφώνηση."
+
+#, python-format
+msgid "You changed the tests or limits after %(n)s submissions were graded. Their scores are from the old version."
+msgstr "Αλλάξατε τα τεστ ή τα όρια αφού βαθμολογήθηκαν %(n)s υποβολές. Οι βαθμοί τους είναι από την παλιά έκδοση."
+
+#, python-format
+msgid "Submissions so far: %(n)s."
+msgstr "Υποβολές μέχρι τώρα: %(n)s."
+
+msgid "All tasks"
+msgstr "Όλα τα προβλήματα"
+
+msgid "Tests"
+msgstr "Τεστ"

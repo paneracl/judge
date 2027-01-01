@@ -202,7 +202,7 @@ def contest_submit(request, slug, label):
                            _("You've reached the limit of %(n)d submissions per hour.") % {"n": cap})
             return _contest_problem_page(request, contest, contest_problem, form)
 
-    if not contest_problem.problem.package_exists:
+    if not (contest_problem.problem.package_exists and contest_problem.problem.test_count):
         messages.error(request, _("This problem has no test data installed."))
         return _contest_problem_page(request, contest, contest_problem, form)
 

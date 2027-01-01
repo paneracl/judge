@@ -382,6 +382,16 @@ yourself, so you've seen both views before anyone else has.
   "Rejudge selected submissions". Useful after fixing a broken checker.
 - **See everyone's submissions** — Admin → Submissions, or `/submissions/`
   on the site itself while signed in as staff.
+- **Invite a teacher** — Teacher → Teachers → name and school → Create link.
+  Send the link to their school email. It works once, for 7 days. "Remove" on
+  the same page turns them back into an ordinary account; their tasks and
+  classes stay. To hand those to someone else, change the owner under
+  Admin → Problems and the teacher under Admin → Classes.
+- **What teachers can do** — write tasks (private until they press Publish),
+  make classes and see the results of their own classes. They cannot open the
+  admin, other teachers' tests, or students outside their classes. Their guide
+  is at `/teacher/guide/`, in Greek and English. Contests are still created by
+  an administrator.
 - **A student forgot their password** — Admin → Users → tick the student →
   action "Create password reset link" → Go. Copy the link at the top of the
   page and send it to that student only: it works once, for 3 days. It also

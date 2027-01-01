@@ -56,11 +56,25 @@ class Tag(models.Model):
 
 
 class Problem(models.Model):
+    class Difficulty(models.TextChoices):
+        EASY = "easy", _("Easy")
+        MEDIUM = "medium", _("Medium")
+        HARD = "hard", _("Hard")
+
     code = models.SlugField(max_length=64, unique=True,
                             help_text="Directory name under PROBLEM_ROOT.")
     title = models.CharField(max_length=200)
     is_public = models.BooleanField(default=False,
-                                    help_text="Visible to students outside contests.")
+                                    help_text="Public: everyone can solve it and any "
+                                              "teacher can use it. Otherwise only its owner, "
+                                              "administrators and the owner's classes see it.")
+    owner = models.ForeignKey(User, null=True, blank=True, on_delete=models.SET_NULL,
+                              related_name="owned_problems",
+                              help_text="The teacher who may edit it. Administrators always can.")
+    difficulty = models.CharField(max_length=8, choices=Difficulty.choices, blank=True)
+    # Set when the tests or limits change, so that classes can be told that
+    # older scores were given by different tests.
+    tests_changed_at = models.DateTimeField(null=True, blank=True, editable=False)
 
     # cached from problem.json at import time
     time_limit = models.FloatField(default=1.0)
@@ -393,7 +407,8 @@ class Submission(models.Model):
         return self.verdict == "AC"
 
     def visible_to(self, user) -> bool:
-        return user.is_authenticated and (user == self.user or user.is_staff)
+        from .access import can_view_submission
+        return can_view_submission(user, self)
 
     def score_visible_to(self, user) -> bool:
         """False while a "verdict only" contest is keeping scores back."""
@@ -412,7 +427,8 @@ class Submission(models.Model):
             entry = self.contest.contest_problems.filter(problem=self.problem).first()
             if entry is not None:
                 page = reverse("contest_problem", args=[self.contest.slug, entry.label])
-        if page is None and (self.problem.is_public or user.is_staff):
+        from .access import can_view_problem
+        if page is None and can_view_problem(user, self.problem):
             page = self.problem.get_absolute_url()
         return f"{page}?from={self.pk}#submit" if page else None
 
@@ -503,3 +519,76 @@ class RunJob(models.Model):
     result = models.JSONField(null=True, blank=True)
     created_at = models.DateTimeField(default=timezone.now, db_index=True)
     claimed_at = models.DateTimeField(null=True, blank=True)
+
+
+# --- Teachers and classes -----------------------------------------------------
+
+class Teacher(models.Model):
+    """Marks an account as a teacher. Deleting the row makes it a student again."""
+    user = models.OneToOneField(User, on_delete=models.CASCADE, related_name="teacher")
+    school = models.CharField(max_length=120, blank=True)
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    def __str__(self) -> str:
+        return f"{self.user.username} ({self.school})" if self.school else self.user.username
+
+
+class TeacherInvite(models.Model):
+    """A one-time link that turns whoever opens it into a teacher.
+
+    Only a hash of the token is stored, so neither the database nor a backup
+    contains a usable link.
+    """
+    token_hash = models.CharField(max_length=64, unique=True)
+    name = models.CharField(max_length=120)
+    school = models.CharField(max_length=120, blank=True)
+    created_at = models.DateTimeField(auto_now_add=True)
+    expires_at = models.DateTimeField()
+
+    class Meta:
+        ordering = ["-created_at"]
+
+    @property
+    def is_expired(self) -> bool:
+        return timezone.now() >= self.expires_at
+
+
+class Classroom(models.Model):
+    name = models.CharField(max_length=120)
+    # PROTECT: deleting an account must not take a class with it. Hand the
+    # class to another teacher first.
+    teacher = models.ForeignKey(User, on_delete=models.PROTECT, related_name="classrooms")
+    join_code = models.CharField(max_length=8, unique=True)
+    join_open = models.BooleanField(default=True)
+    is_archived = models.BooleanField(default=False)
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        verbose_name = "class"
+        verbose_name_plural = "classes"
+        ordering = ["is_archived", "name"]
+
+    def __str__(self) -> str:
+        return self.name
+
+
+class ClassMember(models.Model):
+    classroom = models.ForeignKey(Classroom, on_delete=models.CASCADE, related_name="members")
+    student = models.ForeignKey(User, on_delete=models.CASCADE, related_name="class_memberships")
+    joined_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        constraints = [models.UniqueConstraint(fields=["classroom", "student"],
+                                               name="unique_class_member")]
+
+
+class ClassTask(models.Model):
+    classroom = models.ForeignKey(Classroom, on_delete=models.CASCADE, related_name="tasks")
+    problem = models.ForeignKey(Problem, on_delete=models.PROTECT, related_name="class_tasks")
+    due_at = models.DateTimeField(null=True, blank=True)
+    added_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ["added_at", "id"]
+        constraints = [models.UniqueConstraint(fields=["classroom", "problem"],
+                                               name="unique_class_task")]

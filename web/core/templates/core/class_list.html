@@ -1,0 +1,14 @@
+{% extends "core/base.html" %}
+{% load i18n static %}
+{% block title %}{% translate "Classes" %}{% endblock %}
+{% block content %}
+<h1>{% translate "My classes" %}</h1>
+{% if classes %}<table><thead><tr><th>{% translate "Class" %}</th><th>{% translate "Teacher" %}</th><th class="num">{% translate "Tasks" %}</th></tr></thead><tbody>
+{% for c in classes %}<tr><td><a href="{% url 'class_detail' c.pk %}">{{ c.name }}</a></td><td>{{ c.teacher.first_name|default:c.teacher.username }}</td><td class="num">{{ c.task_count }}</td></tr>{% endfor %}</tbody></table>{% endif %}
+<form method="post" class="card" style="max-width:460px;margin-top:1.3rem">{% csrf_token %}
+  <strong>{% translate "Join a class" %}</strong>
+  <label for="code">{% translate "Code from your teacher" %}</label><input type="text" id="code" name="code" maxlength="20" required autocomplete="off" autocapitalize="characters" value="{{ code }}">
+  {% if need_name %}<label for="full_name">{% translate "Your full name" %}</label><input type="text" id="full_name" name="full_name" maxlength="60" required value="{{ full_name }}">{% endif %}
+  <p class="hint">{% translate "Your teacher will see your name and your solutions to the tasks of the class." %}</p>
+  <p style="margin:1rem 0 0"><button type="submit">{% translate "Join" %}</button></p></form>
+{% endblock %}

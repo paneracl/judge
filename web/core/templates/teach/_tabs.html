@@ -1,0 +1,6 @@
+{% load i18n %}<nav class="tabs" aria-label="{% translate 'Teacher' %}">
+  <a href="{% url 'task_list' %}"{% if tab == "tasks" %} class="on"{% endif %}>{% translate "My tasks" %}</a>
+  <a href="{% url 'class_list' %}"{% if tab == "classes" %} class="on"{% endif %}>{% translate "My classes" %}</a>
+  {% if user.is_superuser %}<a href="{% url 'teacher_people' %}"{% if tab == "people" %} class="on"{% endif %}>{% translate "Teachers" %}</a>{% endif %}
+  <a href="{% url 'teacher_guide' %}"{% if tab == "guide" %} class="on"{% endif %}>{% translate "Guide" %}</a>
+</nav>

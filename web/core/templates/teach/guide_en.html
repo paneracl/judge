@@ -1,0 +1,47 @@
+{% extends "core/base.html" %}
+{% load i18n %}
+{% block title %}Teacher's guide{% endblock %}
+{% block content %}
+{% if is_teacher %}{% include "teach/_tabs.html" with tab="guide" %}{% endif %}
+<div class="guide">
+<h1>Teacher's guide</h1>
+<p>Everything is in the <strong>Teacher</strong> menu. You write tasks, put them in a class, and watch your students' results.</p>
+
+<h2>1. Write a task</h2>
+<ol>
+  <li>Open <strong>Teacher → New task</strong>.</li>
+  <li>Write a title and the problem. The text already has the usual parts: input, output and an example. Press <strong>Preview</strong> to see it as students will.</li>
+  <li>Tick a topic, choose a difficulty and press <strong>Save and add tests</strong>.</li>
+  <li>For each test, write an <strong>input</strong> and the <strong>expected output</strong>. Press <strong>Add test</strong> for more. Five to ten tests are usually enough.</li>
+  <li>Press <strong>Save tests</strong>.</li>
+  <li>Press <strong>Open as a student</strong> and submit your own correct solution. If it doesn't get 100, a test is probably wrong.</li>
+</ol>
+<div class="card"><strong>Example.</strong> The task is “print the square of n”.
+<table><thead><tr><th>Input</th><th>Expected output</th></tr></thead><tbody class="mono"><tr><td>5</td><td>25</td></tr><tr><td>0</td><td>0</td></tr><tr><td>-3</td><td>9</td></tr><tr><td>1000</td><td>1000000</td></tr></tbody></table>
+<p class="hint">Include the unusual cases: zero, negative, the largest number. Students see only the first test.</p></div>
+
+<h2>2. Private or public</h2>
+<p>A new task is <strong>private</strong>: only you see it, and the classes you add it to. Use this for tests and homework.</p>
+<p>Press <strong>Publish</strong> to make it <strong>public</strong>. Then everyone can solve it and other teachers can use it. Only you and the site administrator can change it. You can make it private again at any time.</p>
+
+<h2>3. Make a class</h2>
+<ol>
+  <li>Open <strong>Teacher → My classes</strong>, write a name and press <strong>Create class</strong>.</li>
+  <li>Give your students the <strong>code</strong> you see. They create an account, open <strong>Classes</strong> and type it.</li>
+  <li>Press <strong>Choose tasks</strong>, tick the ones you want and press <strong>Add ticked tasks</strong>. You can use your own and every public one.</li>
+  <li>If you like, set a deadline for each task.</li>
+  <li>When everyone has joined, press <strong>Close joining</strong>.</li>
+</ol>
+
+<h2>4. See the results</h2>
+<p>Open the class. The table shows each student's best score. Click a score to read the code, or press <strong>Download for Excel</strong>.</p>
+<p>A score with an outline was reached after the deadline.</p>
+
+<h2>Common questions</h2>
+<p><strong>Can I give part of the points?</strong> Yes. On the tests page press <strong>Add group</strong> and give each group its own points, for example 40 for small numbers and 60 for large ones.</p>
+<p><strong>I found a mistake in a test.</strong> Correct it and save. The task's page then offers <strong>Grade them again</strong> for solutions already sent.</p>
+<p><strong>What do students see when they are wrong?</strong> Which test failed and where their output first differs, but not the correct answer. You see everything for your own tasks.</p>
+<p><strong>New school year?</strong> Open <strong>Class settings</strong>, press <strong>Archive class</strong> and create a new one. The old results stay.</p>
+<p><strong>A student forgot their password.</strong> Ask the administrator of the site for a new password link.</p>
+</div>
+{% endblock %}

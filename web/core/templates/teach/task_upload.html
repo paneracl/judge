@@ -1,0 +1,19 @@
+{% extends "core/base.html" %}
+{% load i18n static %}
+{% block title %}{% translate "Upload a zip" %}{% endblock %}
+{% block content %}
+{% include "teach/_tabs.html" with tab="tasks" %}
+<h1>{% translate "Upload a zip" %}</h1>
+<p class="sub">{% translate "For tasks prepared on your computer. To write one here instead, use “New task”." %}</p>
+<form method="post" enctype="multipart/form-data" class="card" style="max-width:520px">{% csrf_token %}
+  <label for="archive">{% translate "Zip file" %}</label><input type="file" id="archive" name="archive" accept=".zip" required>
+  <label for="code">{% translate "Code (optional)" %}</label><input type="text" id="code" name="code" maxlength="64" pattern="[A-Za-z0-9_\-]+">
+  <p class="hint">{% translate "Leave it empty to use the code in problem.json. Choose another if that one is taken." %}</p>
+  <p style="margin:1rem 0 0"><button type="submit">{% translate "Upload" %}</button></p>
+</form>
+<pre>problem.json
+tests/01.in   tests/01.ans
+tests/02.in   tests/02.ans
+statement.el.md
+statement.en.md</pre>
+{% endblock %}

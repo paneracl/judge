@@ -10,6 +10,8 @@
   {% blocktranslate count n=problem.subtask_count %}{{ n }} subtask{% plural %}{{ n }} subtasks{% endblocktranslate %} ·
   {% blocktranslate with pts=problem.max_score|floatformat:"-2" %}{{ pts }} points{% endblocktranslate %}</p>
 
+{% if can_edit %}<p class="sub">{% if not problem.is_public %}<span class="v v-SK">{% translate "PRIVATE" %}</span> {% endif %}<a href="{% url 'task_home' problem.code %}">{% translate "Manage this task" %}</a></p>{% endif %}
+
 <div class="card">
   {% url 'problem_statement_pdf' problem.code statement.language as pdf_url %}
   {% include "core/_statement.html" %}

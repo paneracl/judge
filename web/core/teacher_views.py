@@ -1,0 +1,418 @@
+"""The Teacher menu: writing tasks, inviting teachers, and the guide."""
+
+from __future__ import annotations
+
+import hashlib
+import secrets
+import tempfile
+from datetime import timedelta
+from pathlib import Path
+
+from django import forms
+from django.contrib import messages
+from django.contrib.auth import login
+from django.contrib.auth.models import User
+from django.db import transaction
+from django.db.models import Count, Q
+from django.http import Http404, JsonResponse
+from django.shortcuts import get_object_or_404, redirect, render
+from django.urls import reverse
+from django.utils import timezone
+from django.utils.translation import get_language, gettext as _, gettext_lazy
+from django.views.decorators.http import require_POST
+
+from . import authoring
+from .access import (can_edit_problem, is_admin, is_teacher, superuser_required,
+                     teacher_required)
+from .forms import RegisterForm
+from .judging import enqueue
+from .models import Problem, Statement, Submission, Teacher, TeacherInvite
+from .packages import MAX_MEMORY_MB, MAX_TESTS, MAX_TIME_LIMIT, PackageError, import_package
+from .rendering import render_statement
+
+INVITE_DAYS = 7
+
+
+def own_problem(request, code) -> Problem:
+    problem = get_object_or_404(Problem, code=code)
+    if not can_edit_problem(request.user, problem):
+        raise Http404
+    return problem
+
+
+# --- tasks --------------------------------------------------------------------
+
+@teacher_required
+def task_list(request):
+    everyone = is_admin(request.user) and request.GET.get("all") == "1"
+    tasks = Problem.objects.select_related("owner").prefetch_related("tags")
+    if not everyone:
+        tasks = tasks.filter(owner=request.user)
+    tasks = tasks.annotate(class_count=Count("class_tasks", distinct=True))
+    return render(request, "teach/task_list.html", {
+        "tasks": tasks.order_by("-created_at"), "everyone": everyone})
+
+
+STATEMENT_TEMPLATE = {
+    "el": "Περιγράψτε εδώ το πρόβλημα.\n\n## Είσοδος\n\nΜία γραμμή με έναν ακέραιο $n$ "
+          "($1 \\le n \\le 1000$).\n\n## Έξοδος\n\nΈνας ακέραιος: …\n\n## Παράδειγμα\n\n"
+          "| Είσοδος | Έξοδος |\n|---------|--------|\n| `5` | `25` |\n",
+    "en": "Describe the problem here.\n\n## Input\n\nOne line with an integer $n$ "
+          "($1 \\le n \\le 1000$).\n\n## Output\n\nOne integer: …\n\n## Example\n\n"
+          "| Input | Output |\n|-------|--------|\n| `5` | `25` |\n",
+}
+
+
+class TaskForm(forms.ModelForm):
+    statement_el = forms.CharField(required=False, widget=forms.Textarea)
+    statement_en = forms.CharField(required=False, widget=forms.Textarea)
+
+    class Meta:
+        model = Problem
+        fields = ("title", "tags", "difficulty", "time_limit", "memory_limit_mb")
+        widgets = {"tags": forms.CheckboxSelectMultiple}
+        labels = {"title": gettext_lazy("Title"), "tags": gettext_lazy("Topics"),
+                  "difficulty": gettext_lazy("Difficulty"),
+                  "time_limit": gettext_lazy("Time limit (seconds)"),
+                  "memory_limit_mb": gettext_lazy("Memory limit (MB)")}
+
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        self.fields["tags"].label_from_instance = lambda tag: tag.label
+        self.fields["difficulty"].choices = [("", "—"), *Problem.Difficulty.choices]
+        for name, low, high in (("time_limit", 0.1, MAX_TIME_LIMIT),
+                                ("memory_limit_mb", 16, MAX_MEMORY_MB)):
+            # An administrator may have set a higher limit; don't block on it.
+            high = max(high, getattr(self.instance, name) or 0)
+            self.fields[name].min_value, self.fields[name].max_value = low, high
+            self.fields[name].validators = [
+                forms.fields.validators.MinValueValidator(low),
+                forms.fields.validators.MaxValueValidator(high)]
+            self.fields[name].widget.attrs.update(min=low, max=high, step="any")
+
+
+@teacher_required
+def task_edit(request, code=None):
+    problem = own_problem(request, code) if code else None
+    initial = {}
+    if problem is None:
+        language = "el" if (get_language() or "").startswith("el") else "en"
+        initial[f"statement_{language}"] = STATEMENT_TEMPLATE[language]
+    else:
+        for statement in problem.statements.all():
+            initial[f"statement_{statement.language}"] = statement.body
+    form = TaskForm(request.POST or None, instance=problem, initial=initial)
+    if request.method == "POST" and form.is_valid():
+        new = problem is None
+        with transaction.atomic():
+            task = form.save(commit=False)
+            if new:
+                task.code = authoring.make_code(task.title)
+                task.owner = request.user
+                task.test_count = 0
+            task.save()
+            form.save_m2m()
+            for language in ("el", "en"):
+                _save_statement(task, language, form.cleaned_data[f"statement_{language}"])
+            if "time_limit" in form.changed_data or "memory_limit_mb" in form.changed_data:
+                if not new:
+                    Problem.objects.filter(pk=task.pk).update(tests_changed_at=timezone.now())
+            authoring.save_settings(task)
+        if new:
+            messages.success(request, _("Task created. Now add its tests."))
+            return redirect("task_tests", task.code)
+        messages.success(request, _("Saved."))
+        return redirect("task_home", task.code)
+    return render(request, "teach/task_edit.html", {"form": form, "task": problem})
+
+
+def _save_statement(problem, language, body) -> None:
+    body = body.replace("\r\n", "\n").strip()
+    existing = problem.statements.filter(language=language).first()
+    if existing is None:
+        if body:
+            first = not problem.statements.exists()
+            Statement.objects.create(problem=problem, language=language, body=body,
+                                     is_default=first)
+    elif body or existing.pdf:
+        if existing.body.strip() != body:
+            existing.body = body
+            existing.save(update_fields=["body", "updated_at"])
+    else:
+        existing.delete()
+
+
+@teacher_required
+def task_home(request, code):
+    task = own_problem(request, code)
+    solved = task.submissions.filter(user=request.user, verdict="AC").exists()
+    outdated = 0
+    if task.tests_changed_at:
+        outdated = task.submissions.filter(
+            contest=None, status=Submission.Status.DONE,
+            judged_at__lt=task.tests_changed_at).count()
+    return render(request, "teach/task_home.html", {
+        "task": task,
+        "has_statement": _has_statement(task),
+        "solved": solved,
+        "outdated": outdated,
+        "submission_count": task.submissions.count(),
+        "used_in": task.class_tasks.select_related("classroom__teacher"),
+        "can_delete": _can_delete(task),
+    })
+
+
+def _has_statement(task) -> bool:
+    return any(s.has_body or s.has_pdf for s in task.statements.all())
+
+
+def _can_delete(task) -> bool:
+    return not (task.submissions.exclude(user=task.owner).exists()
+                or task.class_tasks.exists() or task.contest_problems.exists())
+
+
+@teacher_required
+@require_POST
+def task_action(request, code):
+    task = own_problem(request, code)
+    action = request.POST.get("action")
+    if action == "publish":
+        if not (_has_statement(task) and task.test_count):
+            messages.error(request, _("Write a statement and add at least one test first."))
+        else:
+            Problem.objects.filter(pk=task.pk).update(is_public=True)
+            messages.success(request, _("The task is now public."))
+    elif action == "unpublish":
+        Problem.objects.filter(pk=task.pk).update(is_public=False)
+        messages.success(request, _("The task is now private. Classes that use it keep it."))
+    elif action == "regrade":
+        # Contest results are left alone: changing those is an administrator's call.
+        count = 0
+        for submission in task.submissions.filter(contest=None, status=Submission.Status.DONE):
+            submission.status = Submission.Status.PENDING
+            submission.claimed_at = None
+            submission.save(update_fields=["status", "claimed_at"])
+            enqueue(submission)
+            count += 1
+        messages.success(request, _("%(n)d submissions are being graded again.") % {"n": count})
+    elif action == "delete":
+        if not _can_delete(task):
+            messages.error(request, _("Students have already used this task, so it can't be "
+                                      "deleted. Make it private instead."))
+        else:
+            import shutil
+            folder = task.package_dir
+            task.delete()
+            shutil.rmtree(folder, ignore_errors=True)
+            messages.success(request, _("The task was deleted."))
+            return redirect("task_list")
+    return redirect("task_home", task.code)
+
+
+@teacher_required
+def task_tests(request, code):
+    task = own_problem(request, code)
+    simple = authoring.is_simple(authoring.read_spec(task))
+    groups, errors = None, []
+    if request.method == "POST" and request.FILES.get("archive"):
+        try:
+            _import_upload(request, code=task.code, replace=True)
+        except PackageError as exc:
+            errors.append(_("The file was not accepted: %(why)s") % {"why": exc})
+        else:
+            messages.success(request, _("Tests saved."))
+            return redirect("task_home", task.code)
+    elif request.method == "POST" and simple:
+        groups, errors = _groups_from(request.POST)
+        if not errors:
+            try:
+                warnings = authoring.save_groups(task, groups)
+            except PackageError as exc:
+                errors.append(str(exc))
+            else:
+                for warning in warnings:
+                    if "points total" not in warning:
+                        messages.warning(request, warning)
+                total = sum(g.points for g in groups)
+                if abs(total - 100) > 1e-6:
+                    messages.warning(request, _("The groups add up to %(n)g points, not 100.")
+                                     % {"n": total})
+                messages.success(request, _("Tests saved."))
+                return redirect("task_home", task.code)
+    if groups is None and simple:
+        groups = authoring.load_groups(task)
+        if not any(g.tests for g in groups):
+            groups[0].tests.append(authoring.EditTest())
+    return render(request, "teach/task_tests.html", {
+        "task": task, "groups": groups, "simple": simple, "errors": errors})
+
+
+def _groups_from(data) -> tuple[list, list[str]]:
+    """Groups and tests from the posted form. Parallel lists, one item each."""
+    groups, errors = [], []
+    for points, aggregation in zip(data.getlist("g_points"), data.getlist("g_mode")):
+        try:
+            value = float(points.replace(",", "."))
+            if not 0 <= value <= 1000:
+                raise ValueError
+        except ValueError:
+            errors.append(_("Points must be a number from 0 to 1000."))
+            value = 0.0
+        groups.append(authoring.Group(
+            value, aggregation if aggregation in ("min", "sum") else "min"))
+    columns = [data.getlist(k) for k in ("t_group", "t_keep", "t_size", "t_input", "t_output")]
+    for group, keep, size, text_in, text_out in zip(*columns):
+        try:
+            target = groups[int(group)]
+            size = int(size or 0)
+            if int(group) < 0 or size < 0:
+                raise ValueError
+        except (ValueError, IndexError):
+            errors.append(_("The form was incomplete. Please try again."))
+            return groups or [authoring.Group()], errors
+        # The name is used as a file name, so only one that exists will do;
+        # save_groups checks that. Here, refuse anything that isn't a plain name.
+        if size and ("/" in keep or "\\" in keep or keep.startswith(".")):
+            raise Http404
+        if not size and not text_in.strip() and not text_out.strip():
+            continue                                # an empty row
+        target.tests.append(authoring.EditTest(keep, text_in, text_out, size))
+        if not size and not text_out.strip():
+            errors.append(_("Every test needs an expected output."))
+    groups = [g for g in groups if g.tests] or [authoring.Group(tests=[authoring.EditTest()])]
+    if not any(t.size or t.output.strip() for g in groups for t in g.tests):
+        errors.append(_("Add at least one test."))
+    if sum(len(g.tests) for g in groups) > MAX_TESTS:
+        errors.append(_("At most %(n)d tests are allowed.") % {"n": MAX_TESTS})
+    return groups, list(dict.fromkeys(errors))
+
+
+def _import_upload(request, *, code=None, replace=False):
+    """Import the uploaded zip. Raises PackageError, whatever goes wrong."""
+    import zipfile
+    with tempfile.NamedTemporaryFile(suffix=".zip") as tmp:
+        for chunk in request.FILES["archive"].chunks():
+            tmp.write(chunk)
+        tmp.flush()
+        try:
+            problem, warnings, _notes = import_package(
+                Path(tmp.name), code=code, replace=replace, owner=request.user,
+                limited=not is_admin(request.user))
+        except zipfile.BadZipFile:
+            raise PackageError(_("this is not a zip file.")) from None
+        except (ValueError, TypeError, AttributeError, KeyError, OSError) as exc:
+            raise PackageError(f"{type(exc).__name__}: {exc}") from exc
+    for warning in warnings:
+        messages.warning(request, warning)
+    return problem
+
+
+@teacher_required
+def task_upload(request):
+    if request.method == "POST" and request.FILES.get("archive"):
+        try:
+            problem = _import_upload(request, code=request.POST.get("code", "").strip() or None)
+        except PackageError as exc:
+            messages.error(request, _("The file was not accepted: %(why)s") % {"why": exc})
+        else:
+            messages.success(request, _("Task created."))
+            return redirect("task_home", problem.code)
+    return render(request, "teach/task_upload.html")
+
+
+@teacher_required
+@require_POST
+def preview(request):
+    return JsonResponse({"html": render_statement(request.POST.get("body", "")[:200_000],
+                                                  request.POST.get("format", "md"))})
+
+
+def guide(request):
+    greek = (get_language() or "").startswith("el")
+    return render(request, f"teach/guide_{'el' if greek else 'en'}.html")
+
+
+# --- teachers and invitations ---------------------------------------------------
+
+def _hash(token: str) -> str:
+    return hashlib.sha256(token.encode()).hexdigest()
+
+
+class InviteForm(forms.ModelForm):
+    class Meta:
+        model = TeacherInvite
+        fields = ("name", "school")
+        labels = {"name": gettext_lazy("Full name"), "school": gettext_lazy("School")}
+
+
+@superuser_required
+def people(request):
+    """Invite teachers, and turn a teacher back into an ordinary account."""
+    link, invited = None, None
+    form = InviteForm(request.POST if request.POST.get("action") == "invite" else None)
+    if request.method == "POST":
+        action = request.POST.get("action")
+        if action == "invite" and form.is_valid():
+            token = secrets.token_urlsafe(24)
+            invited = form.save(commit=False)
+            invited.token_hash = _hash(token)
+            invited.expires_at = timezone.now() + timedelta(days=INVITE_DAYS)
+            invited.save()
+            # Shown once, on this page only: the database keeps just the hash.
+            link = request.build_absolute_uri(reverse("teacher_invite", args=[token]))
+            form = InviteForm()
+        elif action == "cancel":
+            TeacherInvite.objects.filter(pk=_pk(request.POST.get("id"))).delete()
+            messages.success(request, _("The invitation was cancelled."))
+            return redirect("teacher_people")
+        elif action == "demote":
+            teacher = get_object_or_404(Teacher, pk=_pk(request.POST.get("id")))
+            teacher.delete()
+            messages.success(request, _("%(name)s is no longer a teacher.")
+                             % {"name": teacher.user.username})
+            return redirect("teacher_people")
+    teachers = (User.objects.filter(Q(teacher__isnull=False) | Q(is_staff=True))
+                .select_related("teacher")
+                .annotate(task_count=Count("owned_problems", distinct=True),
+                          class_count=Count("classrooms", distinct=True))
+                .order_by("username"))
+    return render(request, "teach/people.html", {
+        "form": form, "link": link, "invited": invited, "teachers": teachers,
+        "invites": TeacherInvite.objects.all(), "days": INVITE_DAYS})
+
+
+def _pk(value) -> int:
+    return int(value) if value and value.isascii() and value.isdigit() and len(value) < 12 else 0
+
+
+def accept_invite(request, token):
+    """Open to anyone holding the link. Nothing happens until the form is sent,
+    so a mail scanner that opens links cannot use one up."""
+    invite = TeacherInvite.objects.filter(token_hash=_hash(token)).first()
+    if invite is None or invite.is_expired:
+        return render(request, "teach/invite.html", {"invite": None}, status=404)
+    if is_teacher(request.user):
+        messages.info(request, _("You are already a teacher. Sign out first if the "
+                                 "invitation is for someone else."))
+        return redirect("task_list")
+
+    signed_in = request.user.is_authenticated
+    form = None
+    if not signed_in:
+        form = RegisterForm(request.POST or None, initial={"first_name": invite.name})
+    if request.method == "POST" and (signed_in or form.is_valid()):
+        with transaction.atomic():
+            # Two people opening the same link at once: only one delete succeeds.
+            deleted, _rows = TeacherInvite.objects.filter(pk=invite.pk).delete()
+            if not deleted:
+                return redirect(request.path)
+            user = request.user if signed_in else form.save()
+            if not user.first_name:
+                user.first_name = invite.name
+                user.save(update_fields=["first_name"])
+            Teacher.objects.create(user=user, school=invite.school)
+        if not signed_in:
+            login(request, user, backend="django.contrib.auth.backends.ModelBackend")
+        messages.success(request, _("Welcome. You now have a teacher account."))
+        return redirect("teacher_guide")
+    return render(request, "teach/invite.html", {"invite": invite, "form": form})

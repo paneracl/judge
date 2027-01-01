@@ -1,0 +1,14 @@
+{% extends "core/base.html" %}
+{% load i18n static %}
+{% block title %}{% translate "My classes" %}{% endblock %}
+{% block content %}
+{% include "teach/_tabs.html" with tab="classes" %}
+<div class="code-head" style="margin-top:0"><h1>{% if everyone %}{% translate "All classes" %}{% else %}{% translate "My classes" %}{% endif %}</h1>
+{% if user.is_staff %}<span class="code-actions">{% if everyone %}<a href="{% url 'class_list' %}">{% translate "Only mine" %}</a>{% else %}<a href="?all=1">{% translate "All teachers" %}</a>{% endif %}</span>{% endif %}</div>
+<form method="post" class="card">{% csrf_token %}<div class="row">
+  <div class="grow"><label for="name" style="margin-top:0">{% translate "New class" %}</label><input type="text" id="name" name="name" maxlength="120" required placeholder="{% translate 'e.g. B4 Computing 2026–27' %}"></div>
+  <button type="submit">{% translate "Create class" %}</button></div></form>
+{% if classes %}<div class="wide"><table><thead><tr><th>{% translate "Class" %}</th>{% if everyone %}<th>{% translate "Teacher" %}</th>{% endif %}<th>{% translate "Code" %}</th><th class="num">{% translate "Students" %}</th><th class="num">{% translate "Tasks" %}</th></tr></thead>
+<tbody>{% for c in classes %}<tr><td><a href="{% url 'class_manage' c.pk %}">{{ c.name }}</a>{% if c.is_archived %} <span class="v v-SK">{% translate "ARCHIVED" %}</span>{% endif %}</td>{% if everyone %}<td>{{ c.teacher.first_name|default:c.teacher.username }}</td>{% endif %}<td class="mono">{% if c.join_open %}{{ c.join_code }}{% else %}—{% endif %}</td><td class="num">{{ c.member_count }}</td><td class="num">{{ c.task_count }}</td></tr>{% endfor %}</tbody></table></div>
+{% else %}<p class="empty">{% translate "No classes yet." %}</p>{% endif %}
+{% endblock %}

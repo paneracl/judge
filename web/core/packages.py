@@ -16,19 +16,68 @@ student's submission, as a Judge Error.
 
 from __future__ import annotations
 
+import hashlib
 import json
+import re
 import shutil
 import tempfile
 import zipfile
 from pathlib import Path
 
 from django.conf import settings
+from django.utils import timezone
 
 from judge.checkers import CHECKERS
 
 
 class PackageError(Exception):
     """Raised with a human-readable explanation of what is wrong."""
+
+
+def _check_code(code) -> None:
+    if not isinstance(code, str) or not re.fullmatch(r"[A-Za-z0-9_-]{1,64}", code):
+        raise PackageError("the problem code may contain only letters a-z, digits, - and _.")
+
+
+# What a teacher's package may ask of the shared judge. Administrators, who can
+# change anything on the server anyway, are not limited.
+MAX_TIME_LIMIT = 10.0
+MAX_MEMORY_MB = 1024
+MAX_TESTS = 200
+MAX_UNPACKED_BYTES = 200 * 1024 * 1024
+MAX_FILES = 1000
+
+
+def _check_limits(spec: dict) -> None:
+    def number(value, low, high, what):
+        if isinstance(value, bool) or not isinstance(value, (int, float)) \
+                or not low <= value <= high:
+            raise PackageError(f"{what} must be a number from {low:g} to {high:g}.")
+
+    number(spec.get("time_limit", 1.0), 0.1, MAX_TIME_LIMIT, "time_limit")
+    number(spec.get("memory_limit_mb", 256), 16, MAX_MEMORY_MB, "memory_limit_mb")
+    number((spec.get("checker") or {}).get("timeout", 10), 0.1, 30, "checker timeout")
+    for override in (spec.get("language_overrides") or {}).values():
+        number(override.get("time_multiplier", 1), 0.1, 10, "time_multiplier")
+        number(override.get("memory_extra_mb", 0), 0, MAX_MEMORY_MB, "memory_extra_mb")
+    if spec["_stats"]["test_count"] > MAX_TESTS:
+        raise PackageError(f"at most {MAX_TESTS} tests are allowed.")
+
+
+def _fingerprint(root: Path) -> str:
+    """Changes when anything that affects grading does."""
+    digest = hashlib.sha256()
+    try:
+        spec = json.loads((root / "problem.json").read_text(encoding="utf-8-sig"))
+    except (OSError, ValueError):
+        return ""
+    kept = {k: v for k, v in spec.items() if k not in ("title", "tags", "code")}
+    digest.update(json.dumps(kept, sort_keys=True).encode())
+    for folder in (spec.get("tests_dir", "tests"), "checker"):
+        for path in sorted((root / folder).glob("*")):
+            if path.suffix in (".in", ".ans", ".cpp", ".h"):
+                digest.update(path.name.encode() + b"\0" + path.read_bytes() + b"\0")
+    return digest.hexdigest()
 
 
 def _validate(root: Path) -> dict:
@@ -41,8 +90,15 @@ def _validate(root: Path) -> dict:
     except json.JSONDecodeError as exc:
         raise PackageError(f"problem.json is not valid JSON: {exc}") from exc
 
-    if not spec.get("code"):
+    if not isinstance(spec, dict) or not spec.get("code"):
         raise PackageError('problem.json must contain a "code" field.')
+    # The code becomes a directory name and the other two are paths inside the
+    # package, so none of them may point anywhere else.
+    _check_code(spec["code"])
+    for relative in (spec.get("tests_dir", "tests"),
+                     (spec.get("checker") or {}).get("source", "checker/checker.cpp")):
+        if not (root / str(relative)).resolve().is_relative_to(root.resolve()):
+            raise PackageError(f"path outside the package: {relative}")
 
     tests_dir = root / spec.get("tests_dir", "tests")
     if not tests_dir.is_dir():
@@ -93,13 +149,17 @@ def _validate(root: Path) -> dict:
 
 
 def import_package(archive: Path | str, *, code: str | None = None,
-                   replace: bool = True) -> "tuple":
+                   replace: bool = True, owner=None,
+                   limited: bool = False) -> "tuple":
     """
     Validate a package and install it under PROBLEM_ROOT.
 
     Returns (problem, warnings, notes). Warnings are things that may be
     wrong; notes are things that happened. Mixing them trains people to
     ignore both.
+
+    `owner` is set only on a problem this call creates. `limited` applies the
+    limits for teachers' packages.
     """
     from .models import Problem  # local import: avoids app-loading order issues
 
@@ -110,7 +170,7 @@ def import_package(archive: Path | str, *, code: str | None = None,
             source_root = archive
         else:
             with zipfile.ZipFile(archive) as zf:
-                _safe_extract(zf, staging)
+                _safe_extract(zf, staging, limited=limited)
             source_root = staging
             # tolerate a single wrapping directory
             if not (source_root / "problem.json").exists():
@@ -119,22 +179,27 @@ def import_package(archive: Path | str, *, code: str | None = None,
                     source_root = entries[0]
 
         spec = _validate(source_root)
+        if limited:
+            _check_limits(spec)
         stats = spec.pop("_stats")
         problem_code = code or spec["code"]
+        _check_code(problem_code)
+        if not replace and Problem.objects.filter(code=problem_code).exists():
+            raise PackageError(f"problem {problem_code!r} already exists.")
 
         target = settings.PROBLEM_ROOT / problem_code
         # Importing a directory that already *is* the installed package would
         # otherwise delete the source and then fail to copy it. Found the
         # expensive way; the guard stays.
+        tests_changed = True
         if source_root.resolve() == target.resolve():
             pass
         else:
             if target.exists():
                 if not replace:
                     raise PackageError(f"problem {problem_code!r} already exists.")
-                shutil.rmtree(target)
-            target.parent.mkdir(parents=True, exist_ok=True)
-            shutil.copytree(source_root, target)
+                tests_changed = _fingerprint(target) != _fingerprint(source_root)
+            _install(source_root, target)
 
         problem, _created = Problem.objects.update_or_create(
             code=problem_code,
@@ -148,6 +213,12 @@ def import_package(archive: Path | str, *, code: str | None = None,
                 "test_count": stats["test_count"],
             },
         )
+        if _created:
+            problem.owner = owner
+            problem.save(update_fields=["owner"])
+        elif tests_changed:
+            problem.tests_changed_at = timezone.now()
+            problem.save(update_fields=["tests_changed_at"])
         warnings = []
         warnings.extend(_apply_tags(problem, spec))
         if stats["orphan_tests"]:
@@ -164,6 +235,31 @@ def import_package(archive: Path | str, *, code: str | None = None,
         return problem, warnings, notes
     finally:
         shutil.rmtree(staging, ignore_errors=True)
+
+
+def _install(source: Path, target: Path) -> None:
+    """Put a package in place by renaming, not by copying over it.
+
+    A worker may be grading this very problem. This way it finds the old
+    package or the new one, and never a half-copied mixture of the two.
+    """
+    target.parent.mkdir(parents=True, exist_ok=True)
+    fresh = Path(tempfile.mkdtemp(prefix=f".{target.name}-new-", dir=target.parent))
+    old = fresh.with_name(fresh.name + "-old")
+    try:
+        shutil.copytree(source, fresh, dirs_exist_ok=True)
+        fresh.chmod(0o755)
+        if target.exists():
+            target.rename(old)
+        try:
+            fresh.rename(target)
+        except OSError:
+            if old.exists():
+                old.rename(target)
+            raise
+    finally:
+        shutil.rmtree(fresh, ignore_errors=True)
+        shutil.rmtree(old, ignore_errors=True)
 
 
 def _apply_tags(problem, spec: dict) -> list[str]:
@@ -194,12 +290,15 @@ def _apply_tags(problem, spec: dict) -> list[str]:
     return []
 
 
-def _safe_extract(zf: zipfile.ZipFile, destination: Path) -> None:
+def _safe_extract(zf: zipfile.ZipFile, destination: Path, *, limited: bool = False) -> None:
     """Extract, refusing absolute paths and ../ traversal (zip-slip)."""
     destination = destination.resolve()
+    if limited and (len(zf.infolist()) > MAX_FILES or
+                    sum(m.file_size for m in zf.infolist()) > MAX_UNPACKED_BYTES):
+        raise PackageError("the package is too large.")
     for member in zf.infolist():
         target = (destination / member.filename).resolve()
-        if not str(target).startswith(str(destination)):
+        if not target.is_relative_to(destination):
             raise PackageError(f"refusing unsafe path in archive: {member.filename}")
     zf.extractall(destination)
 

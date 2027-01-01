@@ -1,0 +1,59 @@
+{% extends "core/base.html" %}
+{% load i18n static %}
+{% block title %}{% translate "Tests" %} — {{ task.title }}{% endblock %}
+{% block content %}
+{% include "teach/_tabs.html" with tab="tasks" %}
+<h1>{% translate "Tests" %}</h1>
+<p class="sub"><a href="{% url 'task_home' task.code %}">{{ task.title }}</a></p>
+{% for e in errors %}<div class="msg error">{{ e }}</div>{% endfor %}
+
+{% if simple %}
+<p>{% translate "Each test is an input and the output you expect for it. The first test is the example: students can see it. All the others stay hidden." %}</p>
+<form method="post" id="tests-form">{% csrf_token %}
+  <div id="groups">{% for g in groups %}{% include "teach/_group.html" with number=forloop.counter index=forloop.counter0 %}{% endfor %}</div>
+  <p class="row"><button type="submit">{% translate "Save tests" %}</button>
+    <button type="button" class="btn-plain" data-do="add-group">{% translate "Add group" %}</button>
+    <span class="hint" id="points-total" data-label="{% translate 'Total points:' %}"></span></p>
+  <p class="hint">{% translate "One group is enough for most tasks. Use more to give part of the points, for example 40 for small numbers and 60 for large ones." %}</p>
+</form>
+<template id="tpl-test">{% include "teach/_test.html" with t=None %}</template>
+<template id="tpl-group">{% include "teach/_group.html" with g=None number="" %}</template>
+<script>
+(function () {
+  var form = document.getElementById("tests-form"), groups = document.getElementById("groups");
+  function copy(id) { return document.getElementById(id).content.cloneNode(true); }
+  function refresh() {
+    var total = 0;
+    groups.querySelectorAll(".group").forEach(function (g, i) {
+      g.querySelector(".gno").textContent = i + 1;
+      g.querySelectorAll("[name=t_group]").forEach(function (f) { f.value = i; });
+      total += parseFloat(g.querySelector("[name=g_points]").value) || 0;
+    });
+    var out = document.getElementById("points-total");
+    out.textContent = out.dataset.label + " " + Math.round(total * 100) / 100;
+  }
+  function addTest(group) { group.querySelector(".tests").appendChild(copy("tpl-test")); }
+  form.addEventListener("click", function (ev) {
+    var b = ev.target.closest("[data-do]");
+    if (!b) return;
+    var what = b.dataset.do;
+    if (what === "add-test") addTest(b.closest(".group"));
+    if (what === "drop-test") b.closest(".test").remove();
+    if (what === "drop-group" && groups.children.length > 1) b.closest(".group").remove();
+    if (what === "add-group") { groups.appendChild(copy("tpl-group")); addTest(groups.lastElementChild); }
+    refresh();
+  });
+  form.addEventListener("input", refresh);
+  form.addEventListener("submit", refresh);
+  refresh();
+})();
+</script>
+{% else %}<div class="card"><p style="margin:0">{% translate "Some tests of this task belong to more than one group, so it can only be changed by uploading a zip." %}</p></div>{% endif %}
+
+<details style="margin-top:2rem"><summary>{% translate "Replace everything with a zip file" %}</summary>
+  <form method="post" enctype="multipart/form-data" class="card" style="margin-top:.8rem">{% csrf_token %}
+    <input type="file" name="archive" accept=".zip" required aria-label="zip">
+    <p class="hint">{% translate "For large tests. The zip has problem.json and a tests folder with 01.in, 01.ans and so on." %}</p>
+    <p style="margin-bottom:0"><button type="submit" class="btn-plain">{% translate "Upload" %}</button></p></form>
+</details>
+{% endblock %}

@@ -1,0 +1,36 @@
+{% extends "core/base.html" %}
+{% load i18n static %}
+{% block title %}{{ classroom.name }}{% endblock %}
+{% block content %}
+{% include "teach/_tabs.html" with tab="classes" %}
+<h1>{{ classroom.name }}{% if classroom.is_archived %} <span class="v v-SK">{% translate "ARCHIVED" %}</span>{% endif %}</h1>
+{% if classroom.teacher_id != user.id %}<p class="sub">{% translate "Teacher" %}: {{ classroom.teacher.first_name|default:classroom.teacher.username }}</p>{% endif %}
+{% if not classroom.is_archived %}<div class="card"><div class="row" style="align-items:center">
+  <div class="grow">{% if classroom.join_open %}<div class="hint" style="margin:0">{% translate "Students open “Classes” and type this code:" %}</div><div class="joincode">{{ classroom.join_code }}</div>{% else %}{% translate "Joining is closed." %}{% endif %}</div>
+  <form method="post" action="{% url 'class_action' classroom.pk %}">{% csrf_token %}
+    <button class="btn-plain btn-small" name="action" value="toggle_join">{% if classroom.join_open %}{% translate "Close joining" %}{% else %}{% translate "Open joining" %}{% endif %}</button>
+    <button class="btn-plain btn-small" name="action" value="new_code">{% translate "New code" %}</button></form>
+</div></div>{% endif %}
+
+<div class="code-head"><h2>{% translate "Results" %}</h2><span class="code-actions">
+  {% if rows and tasks %}<a href="{% url 'class_export' classroom.pk %}">{% translate "Download for Excel" %}</a>{% endif %}
+  <a class="btn" href="{% url 'class_tasks' classroom.pk %}">{% translate "Choose tasks" %}</a></span></div>
+{% for t in tasks %}{% if t.stale %}<p class="msg warning">{% blocktranslate with title=t.problem.title %}The tests of “{{ title }}” changed after some of these solutions were graded.{% endblocktranslate %}</p>{% endif %}{% endfor %}
+{% if rows and tasks %}<div class="wide"><table class="results"><thead><tr><th>{% translate "Student" %}</th>
+  {% for t in tasks %}<th class="num"><a href="{{ t.problem.get_absolute_url }}">{{ t.problem.title|truncatechars:22 }}</a></th>{% endfor %}<th class="num">{% translate "Solved" %}</th><th class="num">{% translate "Total" %}</th></tr></thead>
+  <tbody>{% for r in rows %}<tr><td title="{{ r.username }}">{{ r.first_name|default:r.username }}</td>
+  {% for c in r.cells %}<td class="num{% if c.full %} full{% elif c.score %} part{% endif %}{% if c.late %} late{% endif %}">{% if c.score == None %}<span style="color:var(--muted)">·</span>{% else %}<a href="{% url 'submission_detail' c.submission_id %}">{{ c.score|floatformat:"-1" }}</a>{% endif %}</td>{% endfor %}
+  <td class="num">{{ r.solved }}/{{ tasks|length }}</td><td class="num">{{ r.total|floatformat:"-1" }}</td></tr>{% endfor %}
+  <tr><td>{% translate "Solved by" %}</td>{% for t in tasks %}<td class="num">{{ t.solved_by }}/{{ rows|length }}</td>{% endfor %}<td></td><td></td></tr></tbody></table></div>
+<p class="hint">{% translate "Best score for each task. Click a score to read the code. An outlined score was reached after the deadline." %}</p>
+{% elif not tasks %}<p class="empty">{% translate "No tasks yet. Press “Choose tasks”." %}</p>
+{% else %}<p class="empty">{% translate "No students yet. Give them the code above." %}</p>{% endif %}
+
+<details style="margin-top:2rem"><summary>{% translate "Class settings" %}</summary>
+  <form method="post" action="{% url 'class_action' classroom.pk %}" class="row" style="margin-top:.8rem">{% csrf_token %}<input type="hidden" name="action" value="rename">
+    <div class="grow"><label for="rename">{% translate "Name" %}</label><input type="text" id="rename" name="name" maxlength="120" value="{{ classroom.name }}"></div><button class="btn-plain">{% translate "Rename" %}</button></form>
+  <form method="post" action="{% url 'class_action' classroom.pk %}" style="margin-top:1rem">{% csrf_token %}<button class="btn-plain btn-small" name="action" value="archive">{% if classroom.is_archived %}{% translate "Use this class again" %}{% else %}{% translate "Archive class" %}{% endif %}</button>
+    <span class="hint">{% translate "An archived class keeps its results, but nobody can join." %}</span></form>
+  {% if rows %}<h2>{% translate "Remove a student" %}</h2><table><tbody>{% for r in rows %}<tr><td>{{ r.first_name|default:"—" }}</td><td class="mono">{{ r.username }}</td><td class="num"><form method="post" action="{% url 'class_action' classroom.pk %}">{% csrf_token %}<input type="hidden" name="id" value="{{ r.pk }}"><button class="linkbtn" name="action" value="remove_student">{% translate "Remove" %}</button></form></td></tr>{% endfor %}</tbody></table>{% endif %}
+</details>
+{% endblock %}

@@ -19,7 +19,7 @@ from django.utils.http import urlsafe_base64_encode
 from .forms import (ManualTestForm, ProblemAdminForm, ProblemPackageForm,
                     SubtaskForm)
 from .judging import enqueue
-from .models import (Contest, ContestProblem, Participation, Problem,
+from .models import (ClassMember, Classroom, ClassTask, Contest, ContestProblem, Participation, Problem,
                      Statement, Submission, SubmissionSubtask, SubmissionTest,
                      Tag)
 from .packages import PackageError, import_package
@@ -48,14 +48,15 @@ class TagAdmin(admin.ModelAdmin):
 class ProblemAdmin(admin.ModelAdmin):
     form = ProblemAdminForm
     inlines = [StatementInline]
-    list_display = ("code", "title", "tag_list", "is_public", "time_limit",
+    autocomplete_fields = ("owner",)
+    list_display = ("code", "title", "owner", "tag_list", "is_public", "time_limit",
                     "memory_limit_mb", "subtask_count", "test_count", "package_ok")
     list_filter = ("is_public", "tags", "checker_type")
     filter_horizontal = ("tags",)
     search_fields = ("code", "title")
     readonly_fields = ("max_score", "subtask_count", "test_count")
     fieldsets = (
-        (None, {"fields": ("code", "title", "is_public", "tags")}),
+        (None, {"fields": ("code", "title", "is_public", "owner", "difficulty", "tags")}),
         ("Judging settings", {
             "fields": ("time_limit", "memory_limit_mb", "checker_type",
                        "max_score", "subtask_count", "test_count"),
@@ -149,6 +150,8 @@ class ProblemAdmin(admin.ModelAdmin):
                 new_dir.parent.mkdir(parents=True, exist_ok=True)
                 shutil.move(str(old_dir), str(new_dir))
 
+        if not change and obj.owner is None:
+            obj.owner = request.user
         super().save_model(request, obj, form, change)
 
         spec = self._read_spec(obj)
@@ -555,7 +558,8 @@ class ProblemAdmin(admin.ModelAdmin):
                 problem, warnings, notes = import_package(
                     temp_path,
                     code=form.cleaned_data.get("code") or None,
-                    replace=form.cleaned_data.get("replace", True),
+                    replace=form.cleaned_data.get("replace", False),
+                    owner=request.user,
                 )
             except PackageError as exc:
                 messages.error(request, f"Package rejected: {exc}")
@@ -669,6 +673,28 @@ class ParticipationAdmin(admin.ModelAdmin):
     list_filter = ("contest", "is_hidden")
     search_fields = ("user__username", "contest__slug")
     autocomplete_fields = ["user", "contest"]
+
+
+class ClassMemberInline(admin.TabularInline):
+    model = ClassMember
+    extra = 0
+    autocomplete_fields = ("student",)
+
+
+class ClassTaskInline(admin.TabularInline):
+    model = ClassTask
+    extra = 0
+    autocomplete_fields = ("problem",)
+
+
+@admin.register(Classroom)
+class ClassroomAdmin(admin.ModelAdmin):
+    """For handing a class to another teacher; daily work is on the site."""
+    list_display = ("name", "teacher", "join_code", "is_archived")
+    list_filter = ("is_archived",)
+    search_fields = ("name", "teacher__username")
+    autocomplete_fields = ("teacher",)
+    inlines = [ClassTaskInline, ClassMemberInline]
 
 
 admin.site.unregister(User)

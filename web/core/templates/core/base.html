@@ -133,7 +133,7 @@ tr:last-child td{border-bottom:none}
 
 label{display:block;font-size:.8rem;text-transform:uppercase;letter-spacing:.06em;
       color:var(--muted);margin:.9rem 0 .3rem}
-textarea,input[type=text],input[type=password],input[type=file],select{
+textarea,input[type=text],input[type=password],input[type=number],input[type=datetime-local],input[type=search],input[type=file],select{
   width:100%;padding:.5rem .6rem;border:1px solid var(--rule);border-radius:3px;
   background:var(--input-bg);color:var(--ink);font:14px/1.5 var(--mono)}
 textarea{resize:vertical;tab-size:4}
@@ -215,6 +215,48 @@ pre{background:var(--pre-bg,#11202e);color:var(--pre-fg,#e6e9ec);padding:.8rem;b
 .cm-host .cm-gutters{background:var(--card);border-right:1px solid var(--rule);
   color:var(--muted)}
 
+/* Teacher pages */
+.tabs{display:flex;gap:.3rem;flex-wrap:wrap;border-bottom:1px solid var(--rule);margin:0 0 1.3rem}
+.tabs a{padding:.45rem .8rem;border-bottom:2px solid transparent;color:var(--muted)}
+.tabs a.on{color:var(--accent);border-color:var(--accent);font-weight:600}
+.row{display:flex;gap:.7rem;flex-wrap:wrap;align-items:flex-end}
+.row form{margin:0}
+.grow{flex:1 1 14rem}
+.btn-plain{background:none;color:var(--accent);border:1px solid var(--accent)}
+.btn-plain:hover{background:var(--accent);color:var(--card)}
+.btn-danger{background:none;color:var(--bad);border:1px solid var(--bad)}
+.btn-danger:hover{background:var(--bad);color:var(--card)}
+.btn-small,button.btn-small{padding:.3rem .7rem;font-size:.82rem}
+.checks{list-style:none;padding:0;margin:0}
+.checks li{padding:.35rem 0}
+.checks .yes{color:var(--ac)} .checks .no{color:var(--pa)}
+.joincode{font:600 2rem/1.2 var(--mono);letter-spacing:.14em}
+.topics ul,.topics div{list-style:none;padding:0;margin:0;display:flex;flex-wrap:wrap;gap:.2rem 1.1rem}
+.topics label{text-transform:none;letter-spacing:0;font-size:.92rem;color:var(--ink);margin:0}
+.group{border:1px solid var(--rule);border-radius:4px;padding:1rem;margin:0 0 1.1rem;background:var(--card)}
+.group .group{background:none}
+.test{border-top:1px solid var(--rule);padding:.8rem 0 .3rem;margin-top:.8rem}
+.test .pair{display:grid;grid-template-columns:1fr 1fr;gap:.8rem}
+.test textarea{min-height:4.6rem;font-family:var(--mono);font-size:.86rem}
+@media(max-width:640px){.test .pair{grid-template-columns:1fr}}
+.wide{overflow-x:auto;margin:0 0 1rem}
+.results td,.results th{white-space:nowrap}
+.results th a{text-transform:none;letter-spacing:0}
+.results td:first-child,.results th:first-child{position:sticky;left:0;background:var(--paper)}
+.results .full{background:var(--seg-solved)} .results .part{background:var(--seg-partial)}
+.results .late{outline:2px solid var(--pa);outline-offset:-3px}
+.md-toolbar{display:flex;gap:.25rem;flex-wrap:wrap;align-items:center;border:1px solid var(--rule);
+  border-bottom:none;padding:.35rem;border-radius:3px 3px 0 0;background:var(--card)}
+.md-toolbar button{padding:.3rem .55rem;font-size:.8rem;background:none;color:var(--ink);border:1px solid var(--rule)}
+.md-toolbar .spacer{flex:1}
+.md-toolbar .md-tab.active{background:var(--accent);color:var(--card);border-color:var(--accent)}
+.md-editor{min-height:19rem;font-family:var(--mono);font-size:.88rem;border-radius:0 0 3px 3px}
+.md-editor.hidden,.md-preview{display:none}
+.md-preview.active{display:block;border:1px solid var(--rule);padding:.6rem 1rem;min-height:19rem;background:var(--card)}
+.guide{max-width:720px}
+.guide li{margin:.45rem 0}
+.guide .card{margin:1rem 0}
+
 /* Submitted code on the result page */
 .code-head{display:flex;align-items:flex-end;justify-content:space-between;gap:.75rem;
   flex-wrap:wrap;margin:2rem 0 .6rem}
@@ -261,6 +303,8 @@ pre{background:var(--pre-bg,#11202e);color:var(--pre-fg,#e6e9ec);padding:.8rem;b
       <a href="{% url 'problem_list' %}">{% translate "Problems" %}</a>
       <a href="{% url 'contest_list' %}">{% translate "Contests" %}</a>
       {% if user.is_authenticated %}<a href="{% url 'submission_list' %}">{% translate "Submissions" %}</a>{% endif %}
+      {% if user.is_authenticated %}<a href="{% url 'my_classes' %}">{% translate "Classes" %}</a>{% endif %}
+      {% if is_teacher %}<a href="{% url 'task_list' %}">{% translate "Teacher" %}</a>{% endif %}
       {% if user.is_staff %}<a href="/admin/">{% translate "Admin" %}</a>{% endif %}
     </nav>
     <span class="spacer"></span>

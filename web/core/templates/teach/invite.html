@@ -1,0 +1,22 @@
+{% extends "core/base.html" %}
+{% load i18n static %}
+{% block title %}{% translate "Teacher account" %}{% endblock %}
+{% block content %}
+<h1>{% translate "Teacher account" %}</h1>
+{% if not invite %}<div class="card"><p style="margin:0">{% translate "This invitation has expired or was already used. Ask for a new one." %}</p></div>
+{% elif not form %}
+<form method="post" class="card" style="max-width:520px">{% csrf_token %}
+  <p style="margin-top:0">{% blocktranslate with u=user.username %}You are signed in as <strong>{{ u }}</strong>. This account will become a teacher account and keep everything it has.{% endblocktranslate %}</p>
+  <button type="submit">{% translate "Make this a teacher account" %}</button></form>
+{% else %}
+<p class="sub">{% blocktranslate with n=invite.name %}Welcome, {{ n }}. Choose a username and a password.{% endblocktranslate %}</p>
+<form method="post" class="card" style="max-width:460px">{% csrf_token %}
+  {% for field in form %}
+    <label for="{{ field.id_for_label }}">{{ field.label }}</label>{{ field }}
+    {% if field.errors %}<ul class="errorlist">{% for e in field.errors %}<li>{{ e }}</li>{% endfor %}</ul>{% endif %}
+    {% if field.help_text %}<div class="hint">{{ field.help_text|safe }}</div>{% endif %}
+  {% endfor %}
+  <p style="margin-top:1rem"><button type="submit">{% translate "Create account" %}</button></p>
+  <p class="hint">{% url 'login' as login_url %}{% blocktranslate with path=request.path %}Already registered? <a href="{{ login_url }}?next={{ path }}">Sign in</a> and this account becomes a teacher account.{% endblocktranslate %}</p>
+</form>{% endif %}
+{% endblock %}

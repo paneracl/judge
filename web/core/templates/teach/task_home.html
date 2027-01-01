@@ -1,0 +1,35 @@
+{% extends "core/base.html" %}
+{% load i18n static %}
+{% block title %}{{ task.title }}{% endblock %}
+{% block content %}
+{% include "teach/_tabs.html" with tab="tasks" %}
+<h1>{{ task.title }}</h1>
+<p class="sub">{% if task.is_public %}<span class="v v-AC">{% translate "PUBLIC" %}</span> {% translate "Everyone can solve it and every teacher can use it." %}{% else %}<span class="v v-SK">{% translate "PRIVATE" %}</span> {% translate "Only you and the classes you add it to can see it." %}{% endif %}</p>
+
+<div class="row" style="margin-bottom:1.2rem">
+  <a class="btn btn-plain" href="{% url 'task_edit' task.code %}">{% translate "Edit text" %}</a>
+  <a class="btn btn-plain" href="{% url 'task_tests' task.code %}">{% translate "Edit tests" %}</a>
+  <a class="btn btn-plain" href="{{ task.get_absolute_url }}">{% translate "Open as a student" %}</a>
+</div>
+
+<div class="card">
+  <ul class="checks">
+    <li>{% if has_statement %}<span class="yes">✓</span> {% translate "It has a statement." %}{% else %}<span class="no">○</span> {% translate "Write the statement." %}{% endif %}</li>
+    <li>{% if task.test_count %}<span class="yes">✓</span> {% blocktranslate with n=task.test_count p=task.max_score|floatformat:"-2" %}Tests: {{ n }}, points: {{ p }}.{% endblocktranslate %}{% else %}<span class="no">○</span> {% translate "Add tests." %}{% endif %}</li>
+    <li>{% if solved %}<span class="yes">✓</span> {% translate "Your own solution was accepted." %}{% else %}<span class="no">○</span> {% translate "Submit your own correct solution. It is the easiest way to find a mistake in the tests." %}{% endif %}</li>
+  </ul>
+  <form method="post" action="{% url 'task_action' task.code %}" style="margin-top:1rem">{% csrf_token %}
+    {% if task.is_public %}<button class="btn-plain" name="action" value="unpublish">{% translate "Make private" %}</button>
+    {% else %}<button name="action" value="publish"{% if not has_statement or not task.test_count %} disabled style="opacity:.5"{% endif %}>{% translate "Publish" %}</button>{% endif %}
+  </form>
+</div>
+
+{% if outdated %}<div class="card">
+  <p style="margin-top:0">{% blocktranslate with n=outdated %}You changed the tests or limits after {{ n }} submissions were graded. Their scores are from the old version.{% endblocktranslate %}</p>
+  <form method="post" action="{% url 'task_action' task.code %}">{% csrf_token %}<button class="btn-plain" name="action" value="regrade">{% translate "Grade them again" %}</button></form>
+</div>{% endif %}
+
+<p class="sub">{% blocktranslate with n=submission_count %}Submissions so far: {{ n }}.{% endblocktranslate %}
+{% if used_in %}{% translate "Used in:" %} {% for u in used_in %}{{ u.classroom.name }}{% if u.classroom.teacher_id != user.id %} ({{ u.classroom.teacher.first_name|default:u.classroom.teacher.username }}){% endif %}{% if not forloop.last %}, {% endif %}{% endfor %}.{% endif %}</p>
+{% if can_delete %}<form method="post" action="{% url 'task_action' task.code %}" onsubmit="return confirm(this.dataset.ask)" data-ask="{% translate 'Delete this task and its tests? This cannot be undone.' %}">{% csrf_token %}<button class="btn-danger btn-small" name="action" value="delete">{% translate "Delete task" %}</button></form>{% endif %}
+{% endblock %}

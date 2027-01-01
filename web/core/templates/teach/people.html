@@ -1,0 +1,28 @@
+{% extends "core/base.html" %}
+{% load i18n static %}
+{% block title %}{% translate "Teachers" %}{% endblock %}
+{% block content %}
+{% include "teach/_tabs.html" with tab="people" %}
+<h1>{% translate "Teachers" %}</h1>
+{% if link %}<div class="card">
+  <p style="margin-top:0">{% blocktranslate with name=invited.name %}Send this link to <strong>{{ name }}</strong>, at their school email address. It works once, for {{ days }} days. It is shown only now.{% endblocktranslate %}</p>
+  <input type="text" id="invite-link" readonly value="{{ link }}" onclick="this.select()" aria-label="link">
+</div>{% endif %}
+<form method="post" class="card">{% csrf_token %}<input type="hidden" name="action" value="invite">
+  <strong>{% translate "Invite a teacher" %}</strong>
+  <div class="row">
+    <div class="grow"><label for="id_name">{% translate "Full name" %}</label>{{ form.name }}{{ form.name.errors }}</div>
+    <div class="grow"><label for="id_school">{% translate "School" %}</label>{{ form.school }}</div>
+    <button type="submit">{% translate "Create link" %}</button>
+  </div></form>
+
+{% if invites %}<h2>{% translate "Waiting" %}</h2><div class="wide"><table><tbody>{% for i in invites %}<tr>
+  <td>{{ i.name }}</td><td>{{ i.school }}</td>
+  <td>{% if i.is_expired %}{% translate "Expired" %}{% else %}{% blocktranslate with d=i.expires_at|date:"j M Y" %}until {{ d }}{% endblocktranslate %}{% endif %}</td>
+  <td class="num"><form method="post">{% csrf_token %}<input type="hidden" name="id" value="{{ i.pk }}"><button class="linkbtn" name="action" value="cancel">{% translate "Cancel" %}</button></form></td></tr>{% endfor %}</tbody></table></div>{% endif %}
+
+<h2>{% translate "Accounts" %}</h2>
+<div class="wide"><table><thead><tr><th>{% translate "Full name" %}</th><th>{% translate "Username" %}</th><th>{% translate "School" %}</th><th class="num">{% translate "Tasks" %}</th><th class="num">{% translate "Classes" %}</th><th></th></tr></thead>
+<tbody>{% for t in teachers %}<tr><td>{{ t.first_name|default:"—" }}</td><td>{{ t.username }}</td><td>{{ t.teacher.school|default:"" }}</td><td class="num">{{ t.task_count }}</td><td class="num">{{ t.class_count }}</td>
+  <td class="num">{% if t.is_staff %}<span class="hint">{% translate "administrator" %}</span>{% else %}<form method="post" onsubmit="return confirm(this.dataset.ask)" data-ask="{% translate 'Turn this teacher back into an ordinary account? Their tasks and classes stay.' %}">{% csrf_token %}<input type="hidden" name="id" value="{{ t.teacher.pk }}"><button class="linkbtn" name="action" value="demote">{% translate "Remove" %}</button></form>{% endif %}</td></tr>{% endfor %}</tbody></table></div>
+{% endblock %}

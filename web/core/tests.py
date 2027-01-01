@@ -255,7 +255,7 @@ class SubmissionCapTests(TestCase):
 
     def setUp(self):
         from django.test import override_settings
-        self.problem = Problem.objects.create(code="cap", title="Cap",
+        self.problem = Problem.objects.create(code="cap", title="Cap", test_count=1,
                                               is_public=True, max_score=100)
         (self.problem.package_dir).mkdir(parents=True, exist_ok=True)
         import json as _json
@@ -528,7 +528,7 @@ class TagTests(TestCase):
     def test_list_filters_by_tag(self):
         page = self.client.get("/?tag=loops").content.decode()
         self.assertIn("sumloop", page)
-        self.assertNotIn("grid", page)
+        self.assertNotIn("/problems/grid/", page)
 
     def test_filter_bar_offers_only_tags_on_visible_problems(self):
         page = self.client.get("/").content.decode()
@@ -957,3 +957,663 @@ class PasswordTests(TestCase):
     def test_admin_keeps_its_own_password_page(self):
         self.client.force_login(self.boss)
         self.assertContains(self.client.get("/admin/password_change/"), "site-name")
+
+
+class TeacherBase(TestCase):
+    """A school: an administrator, two teachers, three students."""
+
+    def setUp(self):
+        import tempfile
+        from pathlib import Path
+        from core.models import Teacher
+        folder = tempfile.TemporaryDirectory()
+        self.addCleanup(folder.cleanup)
+        override = self.settings(PROBLEM_ROOT=Path(folder.name), JUDGE_INLINE=False)
+        override.enable()
+        self.addCleanup(override.disable)
+        self.admin = User.objects.create_superuser("panos", password="x")
+        self.ann, self.bob = (User.objects.create_user(n, first_name=n.title())
+                              for n in ("ann", "bob"))
+        for user in (self.ann, self.bob):
+            Teacher.objects.create(user=user, school="S")
+        self.s1, self.s2, self.out = (User.objects.create_user(n, first_name=f"{n}-pupil")
+                                      for n in ("s1", "s2", "out"))
+
+    def as_(self, user):
+        self.client.logout()
+        if user is not None:
+            self.client.force_login(user)
+        return self.client
+
+    def status(self, user, url, post=None):
+        client = self.as_(user)
+        return (client.get(url) if post is None else client.post(url, post)).status_code
+
+    def task(self, owner, title="Square", tests=(("5", "25"), ("0", "0")), **fields):
+        """Written through the real pages, as a teacher would."""
+        client = self.as_(owner)
+        page = client.post("/teacher/tasks/new/", {
+            "title": title, "statement_el": "ΕΚΦΩΝΗΣΗ", "statement_en": "",
+            "difficulty": "easy", "time_limit": "1", "memory_limit_mb": "256"})
+        self.assertEqual(page.status_code, 302, getattr(page, "context", None)
+                         and page.context["form"].errors)
+        code = page.url.split("/")[3]
+        self.save_tests(code, [("100", "min", tests)])
+        Problem.objects.filter(code=code).update(**fields)
+        return Problem.objects.get(code=code)
+
+    def save_tests(self, code, groups):
+        data = {"g_points": [], "g_mode": [], "t_group": [], "t_keep": [],
+                "t_size": [], "t_input": [], "t_output": []}
+        for index, (points, mode, tests) in enumerate(groups):
+            data["g_points"].append(points)
+            data["g_mode"].append(mode)
+            for test in tests:
+                text_in, text_out, keep, size = (*test, "", "0")[:4] if len(test) == 2 else test
+                for key, value in (("t_group", index), ("t_keep", keep), ("t_size", size),
+                                   ("t_input", text_in), ("t_output", text_out)):
+                    data[key].append(value)
+        return self.client.post(f"/teacher/tasks/{code}/tests/", data, follow=True)
+
+    def classroom(self, teacher, *students, tasks=(), **fields):
+        from core.class_views import new_join_code
+        from core.models import ClassMember, Classroom, ClassTask
+        room = Classroom.objects.create(name="Room", teacher=teacher,
+                                        join_code=new_join_code(), **fields)
+        for student in students:
+            ClassMember.objects.create(classroom=room, student=student)
+        for task in tasks:
+            ClassTask.objects.create(classroom=room, problem=task)
+        return room
+
+    def submission(self, user, problem, score=100, **fields):
+        fields.setdefault("judged_at", timezone.now())
+        return Submission.objects.create(
+            user=user, problem=problem, language="py3", source="SOURCE", score=score,
+            max_score=100, verdict="AC" if score == 100 else "WA",
+            status=Submission.Status.DONE, **fields)
+
+
+class TaskEditorTests(TeacherBase):
+
+    def files(self, problem):
+        return {p.name: p.read_text() for p in (problem.package_dir / "tests").iterdir()}
+
+    def test_written_task_is_private_and_gradeable(self):
+        from judge import Problem as JudgeProblem
+        task = self.task(self.ann, title="Άθροισμα ψηφίων")
+        self.assertEqual((task.code, task.owner, task.is_public),
+                         ("athroisma-psifion", self.ann, False))
+        self.assertEqual(self.files(task), {"01.in": "5\n", "01.ans": "25\n",
+                                            "02.in": "0\n", "02.ans": "0\n"})
+        self.assertEqual((task.test_count, task.max_score), (2, 100))
+        self.assertEqual(JudgeProblem(task.package_dir).sample_input(), "5\n")
+        self.assertEqual(task.statements.get().body, "ΕΚΦΩΝΗΣΗ")
+
+    def test_same_title_gets_another_code(self):
+        self.assertEqual([self.task(self.ann).code, self.task(self.bob).code],
+                         ["square", "square-2"])
+
+    def test_title_without_letters(self):
+        self.assertEqual(self.task(self.ann, title="???").code, "task")
+        self.assertEqual(self.task(self.ann, title="New").code, "new-2")
+
+    def test_groups_and_page_round_trip(self):
+        task = self.task(self.ann)
+        self.save_tests(task.code, [("40", "min", [("1", "1")]),
+                                    ("60", "sum", [("2", "4"), ("3", "9")])])
+        spec = __import__("json").loads((task.package_dir / "problem.json").read_text())
+        self.assertEqual([(s["points"], s["aggregation"], s["tests"]) for s in spec["subtasks"]],
+                         [(40, "min", ["01"]), (60, "sum", ["02", "03"])])
+        page = self.client.get(f"/teacher/tasks/{task.code}/tests/")
+        groups = page.context["groups"]
+        self.assertEqual([[(t.input, t.output) for t in g.tests] for g in groups],
+                         [[("1\n", "1\n")], [("2\n", "4\n"), ("3\n", "9\n")]])
+        self.assertContains(page, 'name="t_group" value="1"', count=2)
+        self.assertContains(page, 'value="40.0"')
+
+    def test_mistakes_are_explained_and_nothing_is_lost(self):
+        task = self.task(self.ann)
+        before = self.files(task)
+        for groups, message in [([("100", "min", [("TYPED", "")])], "needs an expected output"),
+                                ([("abc", "min", [("TYPED", "1")])], "must be a number"),
+                                ([("-5", "min", [("TYPED", "1")])], "must be a number"),
+                                ([("nan", "min", [("TYPED", "1")])], "must be a number"),
+                                ([("100", "min", [("", "")])], "Add at least one test")]:
+            with self.subTest(groups=groups):
+                page = self.save_tests(task.code, groups)
+                self.assertContains(page, message)
+                if groups[0][2][0][0]:
+                    self.assertContains(page, "TYPED")
+        self.assertEqual(self.files(task), before)
+
+    def test_large_test_is_kept(self):
+        task = self.task(self.ann)
+        big = "7 " * 30000
+        (task.package_dir / "tests" / "02.in").write_text(big)
+        page = self.client.get(f"/teacher/tasks/{task.code}/tests/")
+        self.assertNotContains(page, "7 7 7 7")
+        self.assertContains(page, "kept as it is")
+        self.save_tests(task.code, [("100", "min", [("", "", "02", "60002"), ("9", "81")])])
+        files = self.files(task)
+        self.assertEqual((files["01.in"], files["01.ans"], files["02.in"]), (big, "0\n", "9\n"))
+
+    def test_kept_name_cannot_leave_the_folder(self):
+        task = self.task(self.ann)
+        secret = task.package_dir.parent / "secret.in"
+        secret.write_text("SECRET")
+        secret.with_suffix(".ans").write_text("SECRET")
+        for name in ("../../secret", "..\\secret", ".hidden", "nothere"):
+            page = self.save_tests(task.code, [("100", "min", [("", "", name, "50000")])])
+            self.assertIn(page.status_code, (200, 404))
+            self.assertNotIn("SECRET", str(self.files(task)))
+
+    def test_shared_tests_are_not_damaged(self):
+        import json
+        task = self.task(self.ann)
+        path = task.package_dir / "problem.json"
+        spec = json.loads(path.read_text())
+        spec["subtasks"] = [{"index": 1, "points": 40, "tests": ["01"]},
+                            {"index": 2, "points": 60, "tests": ["01", "02"]}]
+        path.write_text(json.dumps(spec))
+        self.assertContains(self.client.get(f"/teacher/tasks/{task.code}/tests/"),
+                            "more than one group")
+        self.save_tests(task.code, [("100", "min", [("1", "1")])])
+        self.assertEqual(json.loads(path.read_text())["subtasks"], spec["subtasks"])
+
+    def test_editing_text_keeps_tests_and_code(self):
+        task = self.task(self.ann)
+        before = self.files(task)
+        self.client.post(f"/teacher/tasks/{task.code}/edit/", {
+            "title": "Renamed", "statement_el": "", "statement_en": "ENGLISH",
+            "difficulty": "hard", "time_limit": "2.5", "memory_limit_mb": "128"})
+        task.refresh_from_db()
+        self.assertEqual((task.title, task.code, task.time_limit, task.difficulty),
+                         ("Renamed", "square", 2.5, "hard"))
+        self.assertEqual([s.body for s in task.statements.all()], ["ENGLISH"])
+        self.assertEqual(self.files(task), before)
+        from judge import Problem as JudgeProblem
+        self.assertEqual(JudgeProblem(task.package_dir).spec["time_limit"], 2.5)
+
+    def test_limits_for_teachers(self):
+        self.as_(self.ann)
+        page = self.client.post("/teacher/tasks/new/", {
+            "title": "Slow", "time_limit": "600", "memory_limit_mb": "256"})
+        self.assertEqual(page.status_code, 200)
+        self.assertIn("time_limit", page.context["form"].errors)
+        self.assertFalse(Problem.objects.exists())
+
+    def test_publish_needs_statement_and_tests(self):
+        self.as_(self.ann).post("/teacher/tasks/new/", {
+            "title": "Empty", "time_limit": "1", "memory_limit_mb": "256"})
+        act = lambda code, action: self.client.post(
+            f"/teacher/tasks/{code}/action/", {"action": action}, follow=True)
+        act("empty", "publish")
+        self.assertFalse(Problem.objects.get(code="empty").is_public)
+        task = self.task(self.ann)
+        act(task.code, "publish")
+        self.assertEqual(self.status(None, "/problems/square/"), 200)
+        self.as_(self.ann)
+        act(task.code, "unpublish")
+        self.assertEqual(self.status(None, "/problems/square/"), 404)
+
+    def test_delete_only_while_unused(self):
+        task = self.task(self.ann)
+        self.submission(self.s1, task)
+        url = f"/teacher/tasks/{task.code}/action/"
+        self.client.post(url, {"action": "delete"})
+        self.assertTrue(Problem.objects.filter(pk=task.pk).exists())
+        Submission.objects.all().delete()
+        self.client.post(url, {"action": "delete"})
+        self.assertFalse(Problem.objects.filter(pk=task.pk).exists())
+        self.assertFalse(task.package_dir.exists())
+
+    def test_changed_tests_can_be_regraded(self):
+        task = self.task(self.ann)
+        old = self.submission(self.s1, task, judged_at=timezone.now() - timedelta(hours=1))
+        page = self.save_tests(task.code, [("100", "min", [("5", "26")])])
+        self.assertContains(page, "Grade them again")
+        self.client.post(f"/teacher/tasks/{task.code}/action/", {"action": "regrade"})
+        old.refresh_from_db()
+        self.assertEqual(old.status, Submission.Status.PENDING)
+
+    def test_saving_same_tests_is_not_a_change(self):
+        task = self.task(self.ann)
+        Problem.objects.update(tests_changed_at=None)
+        self.save_tests(task.code, [("100", "min", [("5", "25"), ("0", "0")])])
+        task.refresh_from_db()
+        self.assertIsNone(task.tests_changed_at)
+
+    def test_task_without_tests_does_not_accept_submissions(self):
+        self.as_(self.ann).post("/teacher/tasks/new/", {
+            "title": "Empty", "time_limit": "1", "memory_limit_mb": "256"})
+        page = self.client.post("/problems/empty/submit/", {"language": "py3", "source": "x"})
+        self.assertContains(page, "no test data")
+        self.assertFalse(Submission.objects.exists())
+
+    # --- zip packages ---
+
+    def zip(self, name="p.zip", extra=None, **spec):
+        import io
+        import json
+        import zipfile
+        data = io.BytesIO()
+        body = {"code": "zipped", "title": "Zipped", "subtasks": [
+            {"index": 1, "points": 100, "tests": ["01"]}], **spec}
+        with zipfile.ZipFile(data, "w") as archive:
+            archive.writestr("problem.json", json.dumps(body))
+            archive.writestr("tests/01.in", "1\n")
+            archive.writestr("tests/01.ans", "1\n")
+            for path, text in (extra or {}).items():
+                archive.writestr(path, text)
+        from django.core.files.uploadedfile import SimpleUploadedFile
+        return SimpleUploadedFile(name, data.getvalue())
+
+    def upload(self, archive, url="/teacher/tasks/upload/", **data):
+        return self.client.post(url, {"archive": archive, **data}, follow=True)
+
+    def test_upload(self):
+        self.as_(self.ann)
+        self.upload(self.zip())
+        task = Problem.objects.get(code="zipped")
+        self.assertEqual((task.owner, task.is_public), (self.ann, False))
+
+    def test_upload_cannot_replace_anothers_task(self):
+        self.as_(self.ann)
+        self.upload(self.zip())
+        for user in (self.bob, self.admin):
+            self.as_(user)
+            self.assertContains(self.upload(self.zip(title="STOLEN")), "already exists")
+        task = Problem.objects.get(code="zipped")
+        self.assertEqual((task.owner, task.title), (self.ann, "Zipped"))
+        self.as_(self.bob)
+        self.upload(self.zip(), code="mine")
+        self.assertEqual(Problem.objects.get(code="mine").owner, self.bob)
+
+    def test_own_task_can_be_replaced_from_its_page(self):
+        task = self.task(self.ann)
+        self.upload(self.zip(), url=f"/teacher/tasks/{task.code}/tests/")
+        task.refresh_from_db()
+        self.assertEqual((task.code, task.test_count, task.owner), ("square", 1, self.ann))
+        self.assertFalse(Problem.objects.filter(code="zipped").exists())
+
+    def test_hostile_packages(self):
+        from django.conf import settings
+        from django.core.files.uploadedfile import SimpleUploadedFile
+        self.as_(self.ann)
+        bad = [self.zip(code="../../evil"), self.zip(code="a/b"), self.zip(code=["x"]),
+               self.zip(tests_dir="../../../etc"), self.zip(time_limit=9999),
+               self.zip(time_limit="fast"), self.zip(memory_limit_mb=999999),
+               self.zip(checker={"type": "custom", "source": "../../../etc/passwd"}),
+               self.zip(language_overrides={"py3": {"time_multiplier": 1000}}),
+               self.zip(subtasks=[{"index": 1, "points": 1, "tests": ["../../x"]}]),
+               self.zip(extra={"../../escaped.txt": "x"}),
+               SimpleUploadedFile("x.zip", b"not a zip")]
+        for number, archive in enumerate(bad):
+            with self.subTest(number=number):
+                self.assertContains(self.upload(archive), "not accepted")
+        self.assertFalse(Problem.objects.exists())
+        self.assertEqual(list(settings.PROBLEM_ROOT.iterdir()), [])
+
+
+class PermissionTests(TeacherBase):
+    """Who can open and change what. The heart of having many teachers."""
+
+    def test_private_task(self):
+        task = self.task(self.ann)
+        page = "/problems/square/"
+        for user, expected in [(self.ann, 200), (self.admin, 200), (self.bob, 404),
+                               (self.s1, 404), (None, 404)]:
+            self.assertEqual(self.status(user, page), expected, user)
+        self.classroom(self.ann, self.s1, tasks=[task])
+        for user, expected in [(self.s1, 200), (self.out, 404), (self.bob, 404)]:
+            self.assertEqual(self.status(user, page), expected, user)
+        self.as_(self.s1).post(page + "submit/", {"language": "py3", "source": "x"})
+        self.as_(self.out).post(page + "submit/", {"language": "py3", "source": "x"})
+        self.assertEqual([s.user for s in Submission.objects.all()], [self.s1])
+        self.assertEqual(self.status(self.out, page + "run/", {"source": "x"}), 404)
+
+    def test_private_task_is_not_listed(self):
+        self.task(self.ann, title="HIDDENTITLE")
+        for user in (self.bob, self.s1, None):
+            self.assertNotContains(self.as_(user).get("/"), "HIDDENTITLE")
+
+    def test_only_owner_and_admin_edit(self):
+        task = self.task(self.ann, is_public=True)
+        self.classroom(self.bob, self.s1, tasks=[task])
+        base = f"/teacher/tasks/{task.code}/"
+        for path in ("", "edit/", "tests/"):
+            for user, expected in [(self.ann, 200), (self.admin, 200), (self.bob, 404),
+                                   (self.s1, 404)]:
+                self.assertEqual(self.status(user, base + path), expected, (path, user))
+        for user in (self.bob, self.s1):
+            for action in ("unpublish", "delete", "regrade"):
+                self.assertEqual(self.status(user, base + "action/", {"action": action}), 404)
+            self.save_tests(task.code, [("100", "min", [("x", "HACKED")])])
+        self.assertTrue(Problem.objects.get(pk=task.pk).is_public)
+        self.assertNotIn("HACKED", (task.package_dir / "tests" / "01.ans").read_text())
+
+    def test_students_have_no_teacher_pages(self):
+        room = self.classroom(self.ann, self.s1)
+        for path in ("", "tasks/new/", "tasks/upload/", "classes/", "teachers/",
+                     f"classes/{room.pk}/", f"classes/{room.pk}/tasks/",
+                     f"classes/{room.pk}/results.xlsx"):
+            self.assertEqual(self.status(self.s1, "/teacher/" + path), 404, path)
+            self.assertEqual(self.status(None, "/teacher/" + path), 302, path)
+        self.assertNotContains(self.as_(self.s1).get("/"), 'href="/teacher/"')
+        self.assertContains(self.as_(self.ann).get("/"), 'href="/teacher/"')
+        self.assertEqual(self.status(self.ann, "/admin/"), 302)
+        self.assertEqual(self.status(self.ann, "/teacher/teachers/"), 404)
+
+    def test_submission_visibility(self):
+        task, other = self.task(self.ann, is_public=True), self.task(self.ann, title="Other",
+                                                                     is_public=True)
+        room = self.classroom(self.ann, self.s1, tasks=[task])
+        seen = self.submission(self.s1, task)
+        elsewhere = self.submission(self.s1, other)
+        stranger = self.submission(self.out, task)
+        for submission, allowed in [(seen, {self.ann, self.s1, self.admin}),
+                                    (elsewhere, {self.s1, self.admin}),
+                                    (stranger, {self.out, self.admin})]:
+            for user in (self.ann, self.bob, self.s1, self.s2, self.out, self.admin):
+                self.assertEqual(self.status(user, submission.get_absolute_url()),
+                                 200 if user in allowed else 404, (submission.pk, user))
+        self.assertNotContains(self.as_(self.ann).get("/submissions/"),
+                               f'href="{seen.get_absolute_url()}"')
+        room.members.all().delete()
+        self.assertEqual(self.status(self.ann, seen.get_absolute_url()), 404)
+
+    def test_teacher_waits_for_a_contest_to_end(self):
+        task = self.task(self.ann)
+        self.classroom(self.ann, self.s1, tasks=[task])
+        now = timezone.now()
+        contest = Contest.objects.create(name="C", slug="c", start_time=now - timedelta(hours=1),
+                                         end_time=now + timedelta(hours=1))
+        submission = self.submission(self.s1, task, score=73.25, contest=contest)
+        room_page = f"/teacher/classes/{self.ann.classrooms.get().pk}/"
+        self.assertEqual(self.status(self.ann, submission.get_absolute_url()), 404)
+        self.assertNotContains(self.as_(self.ann).get(room_page), "73.")
+        Contest.objects.update(end_time=now - timedelta(minutes=1))
+        self.assertEqual(self.status(self.ann, submission.get_absolute_url()), 200)
+        self.assertContains(self.as_(self.ann).get(room_page), "73.3")
+
+    def test_expected_answers_only_for_the_task_owner(self):
+        from core.models import SubmissionSubtask, SubmissionTest
+        task = self.task(self.ann, is_public=True)
+        submission = self.submission(self.s1, task, score=0)
+        subtask = SubmissionSubtask.objects.create(submission=submission, index=1, points=100)
+        SubmissionTest.objects.create(subtask=subtask, name="02", verdict="WA",
+                                      message="token 1: expected 'HIDDEN', got '1'")
+        self.classroom(self.ann, self.s1, tasks=[task])
+        self.classroom(self.bob, self.s1, tasks=[task])
+        self.assertContains(self.as_(self.ann).get(submission.get_absolute_url()), "HIDDEN")
+        page = self.as_(self.bob).get(submission.get_absolute_url())
+        self.assertContains(page, "SOURCE")
+        self.assertNotContains(page, "HIDDEN")
+
+    def test_class_pages_are_the_teachers_own(self):
+        task = self.task(self.ann)
+        room = self.classroom(self.ann, self.s1, tasks=[task])
+        base = f"/teacher/classes/{room.pk}/"
+        for path in ("", "tasks/", "results.xlsx"):
+            for user, expected in [(self.ann, 200), (self.admin, 200), (self.bob, 404)]:
+                self.assertEqual(self.status(user, base + path), expected, (path, user))
+        for action in ("rename", "new_code", "archive", "remove_student", "toggle_join"):
+            self.assertEqual(self.status(self.bob, base + "action/",
+                                         {"action": action, "id": self.s1.pk, "name": "X"}), 404)
+        self.assertEqual(room.members.count(), 1)
+
+    def test_class_cannot_take_anothers_private_task(self):
+        from core.models import ClassTask
+        private, public = self.task(self.ann), self.task(self.ann, title="Pub", is_public=True)
+        room = self.classroom(self.bob)
+        url = f"/teacher/classes/{room.pk}/tasks/"
+        page = self.as_(self.bob).get(url)
+        self.assertEqual([p.code for p in page.context["library"]], ["pub"])
+        self.client.post(url, {"action": "add", "problem": [private.pk, public.pk, "x", "-1"]})
+        self.assertEqual([t.problem for t in ClassTask.objects.all()], [public])
+        # Unpublished later: this class keeps it, and can still open it.
+        Problem.objects.update(is_public=False)
+        self.assertEqual(self.status(self.bob, "/problems/pub/"), 200)
+
+    def test_former_teacher_loses_everything_but_the_account(self):
+        task = self.task(self.ann)
+        room = self.classroom(self.ann, self.s1, tasks=[task])
+        self.as_(self.admin).post("/teacher/teachers/", {
+            "action": "demote", "id": self.ann.teacher.pk})
+        self.ann = User.objects.get(pk=self.ann.pk)
+        for url in ("/teacher/", f"/teacher/classes/{room.pk}/", "/problems/square/"):
+            self.assertEqual(self.status(self.ann, url), 404)
+        self.assertEqual(self.status(self.s1, "/problems/square/"), 200)
+        # The administrator hands the class and the task over.
+        room.teacher = task.owner = self.bob
+        room.save()
+        task.save()
+        self.assertEqual(self.status(self.bob, f"/teacher/classes/{room.pk}/"), 200)
+        self.assertEqual(self.status(self.bob, "/teacher/tasks/square/"), 200)
+
+
+class InviteTests(TeacherBase):
+
+    def invite(self, name="Maria Ioannou"):
+        import re
+        page = self.as_(self.admin).post("/teacher/teachers/", {
+            "action": "invite", "name": name, "school": "Lyceum A"})
+        self.client.logout()
+        return re.search(r'value="http://testserver(/teacher/invite/[^"]+)"',
+                         page.content.decode())[1]
+
+    SIGNUP = {"username": "maria", "first_name": "Maria Ioannou",
+              "password1": "Long-pass-778", "password2": "Long-pass-778"}
+
+    def test_new_teacher(self):
+        from core.models import Teacher, TeacherInvite
+        link = self.invite()
+        self.assertNotIn(link.split("/")[-2], str(list(TeacherInvite.objects.values())))
+        for _i in range(3):                     # mail scanners open links
+            self.assertContains(self.client.get(link), "Maria Ioannou")
+        page = self.client.post(link, self.SIGNUP, follow=True)
+        self.assertContains(page, "You now have a teacher account")
+        teacher = Teacher.objects.get(user__username="maria")
+        self.assertEqual((teacher.school, teacher.user.is_staff), ("Lyceum A", False))
+        self.assertEqual(self.client.get("/teacher/").status_code, 200)
+
+    def test_link_works_once(self):
+        link = self.invite()
+        self.client.post(link, self.SIGNUP)
+        self.assertEqual(self.status(None, link), 404)
+        self.assertEqual(self.status(self.s1, link, {}), 404)
+        self.assertFalse(hasattr(User.objects.get(pk=self.s1.pk), "teacher"))
+
+    def test_bad_password_does_not_use_it_up(self):
+        link = self.invite()
+        self.client.post(link, {**self.SIGNUP, "password2": "other"})
+        self.assertFalse(User.objects.filter(username="maria").exists())
+        self.assertEqual(self.client.get(link).status_code, 200)
+
+    def test_existing_student_is_upgraded(self):
+        link = self.invite()
+        page = self.as_(self.s1).get(link)
+        self.assertContains(page, "<strong>s1</strong>")
+        self.assertFalse(hasattr(User.objects.get(pk=self.s1.pk), "teacher"))
+        self.client.post(link)
+        self.assertTrue(hasattr(User.objects.get(pk=self.s1.pk), "teacher"))
+
+    def test_expired_cancelled_and_invented(self):
+        from core.models import TeacherInvite
+        link = self.invite()
+        TeacherInvite.objects.update(expires_at=timezone.now() - timedelta(minutes=1))
+        self.assertEqual(self.client.post(link, self.SIGNUP).status_code, 404)
+        link = self.invite()
+        self.as_(self.admin).post("/teacher/teachers/", {
+            "action": "cancel", "id": TeacherInvite.objects.latest("pk").pk})
+        self.assertEqual(self.status(None, link), 404)
+        self.assertEqual(self.status(None, "/teacher/invite/whatever/"), 404)
+
+    def test_a_teacher_does_not_use_up_someone_elses(self):
+        link = self.invite()
+        self.as_(self.bob).post(link)
+        self.assertEqual(self.status(None, link), 200)
+
+    def test_only_superusers_invite(self):
+        from core.models import TeacherInvite
+        helper = User.objects.create_user("helper", is_staff=True)
+        for user in (self.ann, self.s1, helper):
+            self.assertEqual(self.status(user, "/teacher/teachers/", {
+                "action": "invite", "name": "X"}), 404)
+        self.assertFalse(TeacherInvite.objects.exists())
+
+
+class ClassTests(TeacherBase):
+
+    def test_create_and_join(self):
+        from core.models import Classroom
+        self.as_(self.ann).post("/teacher/classes/", {"name": "B4"})
+        room = Classroom.objects.get()
+        typed = f" {room.join_code[:3].lower()}-{room.join_code[3:].lower()} "
+        for _i in range(2):                     # joining twice is harmless
+            page = self.as_(self.s1).post("/classes/", {"code": typed}, follow=True)
+            self.assertContains(page, "You are in the class B4")
+        self.assertEqual(room.members.count(), 1)
+        self.assertContains(self.client.get("/classes/"), "B4")
+        self.assertEqual(self.status(self.s2, f"/classes/{room.pk}/"), 404)
+
+    def test_name_is_asked_once(self):
+        room = self.classroom(self.ann)
+        nameless = User.objects.create_user("yuta")
+        self.as_(nameless).post("/classes/", {"code": room.join_code})
+        self.assertEqual(room.members.count(), 0)
+        self.client.post("/classes/", {"code": room.join_code, "full_name": "Yuta O."})
+        nameless.refresh_from_db()
+        self.assertEqual((room.members.count(), nameless.first_name), (1, "Yuta O."))
+        self.client.post("/classes/", {"code": self.classroom(self.bob).join_code,
+                                       "full_name": "Changed"})
+        nameless.refresh_from_db()
+        self.assertEqual(nameless.first_name, "Yuta O.")
+
+    def test_closed_old_archived_and_empty_codes(self):
+        room = self.classroom(self.ann)
+        action = f"/teacher/classes/{room.pk}/action/"
+        old = room.join_code
+        self.as_(self.ann).post(action, {"action": "new_code"})
+        room.refresh_from_db()
+        self.assertNotEqual(room.join_code, old)
+        self.client.post(action, {"action": "toggle_join"})
+        for code in (old, room.join_code, "", "------"):
+            self.as_(self.s1).post("/classes/", {"code": code})
+        self.as_(self.ann).post(action, {"action": "toggle_join"})
+        self.client.post(action, {"action": "archive"})
+        self.as_(self.s1).post("/classes/", {"code": room.join_code})
+        self.assertEqual(room.members.count(), 0)
+
+    def table(self, room):
+        page = self.as_(self.ann).get(f"/teacher/classes/{room.pk}/")
+        return {r.username: [c.score for c in r.cells] + [r.solved, r.total]
+                for r in page.context["rows"]}, page
+
+    def test_results_table(self):
+        a, b = self.task(self.ann), self.task(self.ann, title="Second")
+        room = self.classroom(self.ann, self.s1, self.s2, tasks=[a, b])
+        for score in (30, 100, 60):
+            self.submission(self.s1, a, score)
+        self.submission(self.s1, b, 40)
+        self.submission(self.out, a, 100)
+        table, page = self.table(room)
+        self.assertEqual(table, {"s1": [100, 40, 1, 140], "s2": [None, None, 0, 0]})
+        best = Submission.objects.get(user=self.s1, problem=a, score=100)
+        self.assertContains(page, best.get_absolute_url())
+        self.assertNotContains(page, "out-pupil")
+
+    def test_deadline(self):
+        from core.models import ClassTask
+        task = self.task(self.ann)
+        room = self.classroom(self.ann, self.s1, self.s2, tasks=[task])
+        url = f"/teacher/classes/{room.pk}/tasks/"
+        self.as_(self.ann).post(url, {"action": "due", "id": room.tasks.get().pk,
+                                      "due": "2026-03-01T10:00"})
+        due = ClassTask.objects.get().due_at
+        self.assertEqual(timezone.localtime(due).strftime("%H:%M"), "10:00")
+        self.assertContains(self.client.get(url), 'value="2026-03-01T10:00"')
+        self.submission(self.s1, task, 100, created_at=due - timedelta(minutes=1))
+        self.submission(self.s1, task, 100, created_at=due + timedelta(minutes=1))
+        self.submission(self.s2, task, 50, created_at=due - timedelta(minutes=1))
+        self.submission(self.s2, task, 100, created_at=due + timedelta(minutes=1))
+        _table, page = self.table(room)
+        self.assertEqual([r.cells[0].late for r in page.context["rows"]], [False, True])
+        self.client.post(url, {"action": "due", "id": room.tasks.get().pk, "due": ""})
+        self.assertIsNone(ClassTask.objects.get().due_at)
+
+    def test_students_see_only_themselves(self):
+        task = self.task(self.ann)
+        room = self.classroom(self.ann, self.s1, self.s2, tasks=[task])
+        self.submission(self.s2, task, 62.5)
+        page = self.as_(self.s1).get(f"/classes/{room.pk}/")
+        self.assertContains(page, "Square")
+        for hidden in ("62.5", "s2-pupil", f">{room.join_code}<"):
+            self.assertNotContains(page, hidden)
+
+    def test_leaving_and_removing(self):
+        room = self.classroom(self.ann, self.s1, self.s2)
+        self.as_(self.s1).post(f"/classes/{room.pk}/", {"action": "leave"})
+        self.as_(self.ann).post(f"/teacher/classes/{room.pk}/action/", {
+            "action": "remove_student", "id": self.s2.pk})
+        self.assertEqual(room.members.count(), 0)
+        self.assertEqual(User.objects.filter(username__in=("s1", "s2")).count(), 2)
+
+    def test_excel(self):
+        import io
+        from openpyxl import load_workbook
+        task = self.task(self.ann)
+        User.objects.filter(pk=self.s1.pk).update(first_name='=HYPERLINK("http://x")')
+        room = self.classroom(self.ann, self.s1, self.s2, tasks=[task])
+        self.submission(self.s1, task, 80)
+        data = self.as_(self.ann).get(f"/teacher/classes/{room.pk}/results.xlsx").content
+        sheet = load_workbook(io.BytesIO(data)).active
+        rows = [[c.value for c in row] for row in sheet.iter_rows()]
+        self.assertEqual(rows[0], ["Full name", "Username", "Square", "Solved", "Total"])
+        self.assertEqual(rows[1], ['=HYPERLINK("http://x")', "s1", 80, 0, 80])
+        self.assertEqual(sheet["A2"].data_type, "s")       # text, not a formula
+        self.assertEqual(rows[2], ["s2-pupil", "s2", None, 0, 0])
+
+    def test_library_filters(self):
+        from core.models import Tag
+        easy = self.task(self.ann, title="Loop one", is_public=True)
+        easy.tags.add(Tag.objects.get(slug="loops"))
+        self.task(self.ann, title="Hard one", is_public=True, difficulty="hard")
+        self.task(self.bob, title="Mine")
+        room = self.classroom(self.bob)
+        self.as_(self.bob)
+        for query, expected in [("", 3), ("q=loop", 1), ("tag=loops", 1), ("level=hard", 1),
+                                ("mine=1", 1), ("level=bogus", 3), ("q=zzz", 0)]:
+            page = self.client.get(f"/teacher/classes/{room.pk}/tasks/?{query}")
+            self.assertEqual(len(page.context["library"]), expected, query)
+
+    def test_account_with_a_class_cannot_vanish_with_it(self):
+        from django.db.models import ProtectedError
+        self.classroom(self.ann, self.s1)
+        with self.assertRaises(ProtectedError):
+            self.ann.delete()
+
+
+class TeacherGuideTests(TestCase):
+
+    def test_guide_names_the_real_buttons(self):
+        """The guide must not mention a button the site doesn't have."""
+        import re
+        from pathlib import Path
+        from django.utils import translation
+        folder = Path(__file__).parent / "templates"
+        sources = "".join(p.read_text() for p in folder.rglob("*.html") if "guide" not in p.name)
+        english = set(re.findall(r'translate "([^"]+)"', sources))
+        for language in ("en", "el"):
+            with translation.override(language):
+                labels = {translation.gettext(t) for t in english}
+            self.client.cookies["django_language"] = language
+            page = self.client.get("/teacher/guide/").content.decode()
+            press = "Press" if language == "en" else "Πατήστε"
+            self.assertIn(press, page)
+            for button in re.findall(rf"(?i){press} <strong>([^<]+)</strong>", page):
+                self.assertIn(button, labels)
+            for path in re.findall(r"<strong>([^<]+→[^<]+)</strong>", page):
+                for part in path.split(" → "):
+                    self.assertIn(part, labels)

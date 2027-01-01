@@ -1,0 +1,12 @@
+{% load i18n %}<div class="test">
+  <input type="hidden" name="t_group" value="{{ group|default:0 }}"><input type="hidden" name="t_keep" value="{{ t.name }}"><input type="hidden" name="t_size" value="{{ t.size|default:0 }}">
+  {% if t.size %}<p class="hint">{% blocktranslate with name=t.name kb=t.size_kb %}Test {{ name }}: large file ({{ kb }} KB), kept as it is.{% endblocktranslate %}</p>
+  <input type="hidden" name="t_input"><input type="hidden" name="t_output">
+  {% else %}<div class="pair">
+    <div><label>{% translate "Input" %}<textarea name="t_input" spellcheck="false">
+{{ t.input }}</textarea></label></div>
+    <div><label>{% translate "Expected output" %}<textarea name="t_output" spellcheck="false">
+{{ t.output }}</textarea></label></div>
+  </div>{% endif %}
+  <button type="button" class="linkbtn" data-do="drop-test" style="font-size:.85rem">{% translate "Remove test" %}</button>
+</div>

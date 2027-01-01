@@ -2,7 +2,7 @@ from django.contrib.auth import views as auth_views
 from django.urls import path
 from django.views.generic import TemplateView
 
-from . import contest_views, views
+from . import class_views, contest_views, teacher_views, views
 
 urlpatterns = [
     path("", views.problem_list, name="problem_list"),
@@ -33,6 +33,27 @@ urlpatterns = [
     path("submissions/", views.submission_list, name="submission_list"),
     path("submissions/<int:pk>/", views.submission_detail, name="submission_detail"),
     path("submissions/<int:pk>/status/", views.submission_status, name="submission_status"),
+
+    path("classes/", class_views.my_classes, name="my_classes"),
+    path("classes/<int:pk>/", class_views.class_detail, name="class_detail"),
+
+    path("teacher/", teacher_views.task_list, name="task_list"),
+    path("teacher/guide/", teacher_views.guide, name="teacher_guide"),
+    path("teacher/preview/", teacher_views.preview, name="statement_preview"),
+    path("teacher/teachers/", teacher_views.people, name="teacher_people"),
+    path("teacher/invite/<str:token>/", teacher_views.accept_invite, name="teacher_invite"),
+    path("teacher/tasks/new/", teacher_views.task_edit, name="task_new"),
+    path("teacher/tasks/upload/", teacher_views.task_upload, name="task_upload"),
+    path("teacher/tasks/<slug:code>/", teacher_views.task_home, name="task_home"),
+    path("teacher/tasks/<slug:code>/edit/", teacher_views.task_edit, name="task_edit"),
+    path("teacher/tasks/<slug:code>/tests/", teacher_views.task_tests, name="task_tests"),
+    path("teacher/tasks/<slug:code>/action/", teacher_views.task_action, name="task_action"),
+    path("teacher/classes/", class_views.class_list, name="class_list"),
+    path("teacher/classes/<int:pk>/", class_views.class_manage, name="class_manage"),
+    path("teacher/classes/<int:pk>/tasks/", class_views.class_tasks, name="class_tasks"),
+    path("teacher/classes/<int:pk>/action/", class_views.class_action, name="class_action"),
+    path("teacher/classes/<int:pk>/results.xlsx", class_views.class_export,
+         name="class_export"),
 
     path("accounts/register/", views.register, name="register"),
     path("accounts/login/", auth_views.LoginView.as_view(), name="login"),
