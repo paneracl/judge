@@ -19,8 +19,11 @@
 {% endif %}
 
 <style>
-.sb td.cell{text-align:center;font-family:var(--mono);font-size:.82rem;padding:.35rem .2rem;
-            line-height:1.25}
+/* One size and one middle line for every number in a row. */
+.sb td{vertical-align:middle}
+.sb td.rank,.sb td.num,.sb td.cell{font-family:var(--mono);font-size:.88rem;line-height:1.25}
+.sb td.cell{text-align:center;padding:.35rem .2rem}
+.sb th.num{font-family:inherit;font-size:.75rem}
 .sb td.cell .pts{font-weight:600;color:var(--ink)}
 .sb td.cell small{display:block;color:var(--muted);font-size:.72rem}
 .sb .solved{background:var(--seg-solved)}
@@ -28,7 +31,7 @@
 .sb .failed{background:var(--seg-failed)}
 .sb .pending{background:var(--seg-pending)}
 .sb th.plabel{text-align:center}
-.sb td.rank{font-family:var(--mono);color:var(--muted);text-align:right;width:2.5rem}
+.sb td.rank{color:var(--muted);text-align:right;width:2.5rem}
 .sb td.who{font-weight:600}
 </style>
 
