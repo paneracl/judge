@@ -1,9 +1,9 @@
 {% extends "core/base.html" %}
 {% load i18n static %}
-{% block title %}{{ task.title }}{% endblock %}
+{% block title %}{{ task.label }}{% endblock %}
 {% block content %}
 {% include "teach/_tabs.html" with tab="tasks" %}
-<h1>{{ task.title }}</h1>
+<h1>{{ task.label }}</h1>
 <p class="sub">{% if task.is_public %}<span class="v v-AC">{% translate "PUBLIC" %}</span> {% translate "Everyone can solve it and every teacher can use it." %}{% else %}<span class="v v-SK">{% translate "PRIVATE" %}</span> {% translate "Only you and the classes you add it to can see it." %}{% endif %}</p>
 
 <div class="row" style="margin-bottom:1.2rem">

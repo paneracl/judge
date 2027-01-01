@@ -1,0 +1,17 @@
+{
+  "code": "maxthree",
+  "title": "Largest of three",
+  "title_el": "Ο μεγαλύτερος από τρεις",
+  "difficulty": "easy",
+  "tags": [
+    "functions"
+  ],
+  "time_limit": 1.0,
+  "memory_limit_mb": 256,
+  "checker": {
+    "type": "token"
+  },
+  "subtasks": [
+    {"index": 1, "points": 100, "aggregation": "min", "tests": ["01", "02", "03", "04", "05", "06"]}
+  ]
+}

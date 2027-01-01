@@ -10,7 +10,7 @@ from django.utils.translation import gettext_lazy as _
 
 from judge import languages
 
-from .models import Problem, Submission
+from .models import Draft, Problem, Submission
 
 
 LANGUAGE_CHOICES = [(key, lang.name) for key, lang in languages.LANGUAGES.items()]
@@ -80,8 +80,9 @@ class SubmitForm(forms.Form):
 def submit_form_for(request, problem):
     """The editor for a problem page: empty, or holding an earlier submission.
 
-    `?from=<id>` loads that submission's code. Returns (form, submission), with
-    None for the submission when there isn't one this user may open here.
+    `?from=<id>` loads that submission's code; otherwise an unsent draft is put
+    back. Returns (form, submission), with None for the submission when there
+    isn't one this user may open here. `form.restored` marks a draft.
     """
     wanted = request.GET.get("from", "")
     if request.user.is_authenticated and re.fullmatch(r"[0-9]{1,15}", wanted):
@@ -89,6 +90,12 @@ def submit_form_for(request, problem):
         if earlier is not None and earlier.visible_to(request.user):
             return SubmitForm(initial={"language": earlier.language,
                                        "source": earlier.source}), earlier
+    if request.user.is_authenticated:
+        draft = Draft.objects.filter(user=request.user, problem=problem).first()
+        if draft is not None:
+            form = SubmitForm(initial={"language": draft.language, "source": draft.source})
+            form.restored = True
+            return form, None
     return SubmitForm(), None
 
 

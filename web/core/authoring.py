@@ -56,7 +56,8 @@ def save_settings(problem) -> None:
     spec = read_spec(problem) or {
         "checker": {"type": "token"},
         "subtasks": [{"index": 1, "points": 100, "aggregation": "min", "tests": []}]}
-    spec.update(code=problem.code, title=problem.title,
+    spec.update(code=problem.code, title=problem.title, title_el=problem.title_el,
+                difficulty=problem.difficulty,
                 time_limit=problem.time_limit, memory_limit_mb=problem.memory_limit_mb,
                 tags=[tag.slug for tag in problem.tags.all()])
     (problem.package_dir / spec.get("tests_dir", "tests")).mkdir(parents=True, exist_ok=True)
@@ -147,7 +148,7 @@ def save_groups(problem, groups: list[Group]) -> list[str]:
             subtasks.append({"index": index, "points": group.points,
                              "aggregation": group.aggregation, "tests": names})
         spec["subtasks"] = subtasks
-        spec.update(code=problem.code, title=problem.title)
+        spec.update(code=problem.code, title=problem.title, title_el=problem.title_el)
         (root / "problem.json").write_text(
             json.dumps(spec, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
         _, warnings, _ = import_package(root, code=problem.code, limited=True)

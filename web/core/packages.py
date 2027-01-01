@@ -71,7 +71,7 @@ def _fingerprint(root: Path) -> str:
         spec = json.loads((root / "problem.json").read_text(encoding="utf-8-sig"))
     except (OSError, ValueError):
         return ""
-    kept = {k: v for k, v in spec.items() if k not in ("title", "tags", "code")}
+    kept = {k: v for k, v in spec.items() if k not in ("title", "title_el", "difficulty", "tags", "code")}
     digest.update(json.dumps(kept, sort_keys=True).encode())
     for folder in (spec.get("tests_dir", "tests"), "checker"):
         for path in sorted((root / folder).glob("*")):
@@ -205,6 +205,7 @@ def import_package(archive: Path | str, *, code: str | None = None,
             code=problem_code,
             defaults={
                 "title": spec.get("title", problem_code),
+                **_optional(spec),
                 "time_limit": float(spec.get("time_limit", 1.0)),
                 "memory_limit_mb": int(spec.get("memory_limit_mb", 256)),
                 "checker_type": spec.get("checker", {}).get("type", "token"),
@@ -235,6 +236,18 @@ def import_package(archive: Path | str, *, code: str | None = None,
         return problem, warnings, notes
     finally:
         shutil.rmtree(staging, ignore_errors=True)
+
+
+def _optional(spec: dict) -> dict:
+    """Fields a package may leave out, in which case the site's value stays."""
+    from .models import Problem
+
+    found = {}
+    if isinstance(spec.get("title_el"), str):
+        found["title_el"] = spec["title_el"][:200]
+    if spec.get("difficulty") in Problem.Difficulty.values:
+        found["difficulty"] = spec["difficulty"]
+    return found
 
 
 def _install(source: Path, target: Path) -> None:

@@ -1,6 +1,8 @@
 {
   "code": "hottest",
   "title": "The hottest day",
+  "title_el": "Η πιο ζεστή μέρα",
+  "difficulty": "easy",
   "tags": [
     "arrays"
   ],

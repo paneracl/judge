@@ -53,10 +53,10 @@ class ProblemAdmin(admin.ModelAdmin):
                     "memory_limit_mb", "subtask_count", "test_count", "package_ok")
     list_filter = ("is_public", "tags", "checker_type")
     filter_horizontal = ("tags",)
-    search_fields = ("code", "title")
+    search_fields = ("code", "title", "title_el")
     readonly_fields = ("max_score", "subtask_count", "test_count")
     fieldsets = (
-        (None, {"fields": ("code", "title", "is_public", "owner", "difficulty", "tags")}),
+        (None, {"fields": ("code", "title", "title_el", "is_public", "owner", "difficulty", "tags")}),
         ("Judging settings", {
             "fields": ("time_limit", "memory_limit_mb", "checker_type",
                        "max_score", "subtask_count", "test_count"),
@@ -169,6 +169,8 @@ class ProblemAdmin(admin.ModelAdmin):
 
         spec["code"] = obj.code
         spec["title"] = obj.title
+        spec["title_el"] = obj.title_el
+        spec["difficulty"] = obj.difficulty
         spec["time_limit"] = float(obj.time_limit)
         spec["memory_limit_mb"] = int(obj.memory_limit_mb)
 

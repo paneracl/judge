@@ -23,7 +23,7 @@ import json
 
 from .forms import LANGUAGE_TEMPLATES, RegisterForm, SubmitForm, submit_form_for
 from .judging import enqueue, enqueue_run
-from .models import Contest, Problem, RunEvent, RunJob, Submission, Tag
+from .models import Contest, Draft, Problem, RunEvent, RunJob, Submission, Tag
 
 from judge import Problem as JudgeProblem, languages
 
@@ -152,8 +152,41 @@ def submit(request, code):
         source_name=form.cleaned_data.get("source_name", ""),
         feedback_mode="full",
     )
+    Draft.objects.filter(user=request.user, problem=submission.problem).delete()
     enqueue(submission)
     return redirect(submission)
+
+
+@login_required
+def save_draft(request, code):
+    problem = get_object_or_404(Problem, code=code)
+    if not can_view_problem(request.user, problem):
+        raise Http404
+    return _save_draft_for(request, problem)
+
+
+def _save_draft_for(request, problem):
+    """Keep what is in the editor. The caller has already decided access."""
+    if request.method != "POST":
+        return JsonResponse({"error": "POST required"}, status=405)
+    language = request.POST.get("language", "")
+    source = (request.POST.get("source") or "").replace("\r\n", "\n")
+    if language not in languages.LANGUAGES \
+            or len(source.encode("utf-8")) > settings.MAX_SOURCE_BYTES:
+        return JsonResponse({"saved": False}, status=400)
+    mine = Draft.objects.filter(user=request.user, problem=problem)
+    # Nothing worth keeping: an empty box, an untouched skeleton, or the code
+    # just submitted (a save that was still on its way when they pressed Submit).
+    code = source.strip()
+    latest = (problem.submissions.filter(user=request.user)
+              .order_by("-created_at").values_list("source", flat=True).first())
+    if not code or code == (latest or "").strip() \
+            or code in {t.strip() for t in LANGUAGE_TEMPLATES.values()}:
+        mine.delete()
+        return JsonResponse({"saved": False})
+    Draft.objects.update_or_create(user=request.user, problem=problem,
+                                   defaults={"language": language, "source": source})
+    return JsonResponse({"saved": True})
 
 
 def _student_message(test, sample_test) -> str:

@@ -6,7 +6,7 @@
 <h1>{% translate "Choose tasks" %}</h1>
 <p class="sub"><a href="{% url 'class_manage' classroom.pk %}">← {{ classroom.name }}</a></p>
 {% if tasks %}<h2>{% translate "In this class" %}</h2><div class="wide"><table><thead><tr><th>{% translate "Task" %}</th><th>{% translate "Deadline (optional)" %}</th><th></th></tr></thead><tbody>
-{% for t in tasks %}<tr><td><a href="{{ t.problem.get_absolute_url }}">{{ t.problem.title }}</a></td>
+{% for t in tasks %}<tr><td><a href="{{ t.problem.get_absolute_url }}">{{ t.problem.label }}</a></td>
   <td><form method="post" class="row" style="flex-wrap:nowrap;align-items:center">{% csrf_token %}<input type="hidden" name="id" value="{{ t.pk }}"><input type="hidden" name="action" value="due">
     <input type="datetime-local" name="due" value="{{ t.due_at|date:'Y-m-d\TH:i' }}" aria-label="{% translate 'Deadline (optional)' %}" style="width:auto"><button class="btn-plain btn-small">{% translate "Save" %}</button></form></td>
   <td class="num"><form method="post">{% csrf_token %}<input type="hidden" name="id" value="{{ t.pk }}"><button class="linkbtn" name="action" value="remove">{% translate "Remove" %}</button></form></td></tr>{% endfor %}</tbody></table></div>{% endif %}
@@ -21,7 +21,7 @@
 {% if library %}<form method="post">{% csrf_token %}<input type="hidden" name="action" value="add">
 <div class="wide"><table><thead><tr><th></th><th>{% translate "Task" %}</th><th class="hide-sm">{% translate "Topics" %}</th><th>{% translate "Difficulty" %}</th><th class="hide-sm">{% translate "Author" %}</th></tr></thead><tbody>
 {% for p in library %}<tr><td><input type="checkbox" name="problem" value="{{ p.pk }}" id="p{{ p.pk }}"></td>
-  <td><label for="p{{ p.pk }}" style="all:unset;cursor:pointer">{{ p.title }}</label> <a href="{{ p.get_absolute_url }}" target="_blank" class="hint">{% translate "view" %}</a>{% if not p.is_public %} <span class="v v-SK">{% translate "PRIVATE" %}</span>{% endif %}</td>
+  <td><label for="p{{ p.pk }}" style="all:unset;cursor:pointer">{{ p.label }}</label> <a href="{{ p.get_absolute_url }}" target="_blank" class="hint">{% translate "view" %}</a>{% if not p.is_public %} <span class="v v-SK">{% translate "PRIVATE" %}</span>{% endif %}</td>
   <td class="hide-sm">{% for g in p.tags.all %}<span class="tag">{{ g.label }}</span>{% endfor %}</td><td>{{ p.get_difficulty_display|default:"—" }}</td><td class="hide-sm">{{ p.owner.first_name|default:p.owner.username|default:"—" }}</td></tr>{% endfor %}</tbody></table></div>
 <p><button type="submit">{% translate "Add ticked tasks" %}</button></p></form>
 {% else %}<p class="empty">{% translate "No other tasks match." %}</p>{% endif %}

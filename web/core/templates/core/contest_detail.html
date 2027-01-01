@@ -38,7 +38,7 @@
   {% for cp in problems %}
     <tr>
       <td class="mono"><a href="{% url 'contest_problem' contest.slug cp.label %}">{{ cp.label }}</a></td>
-      <td><a href="{% url 'contest_problem' contest.slug cp.label %}">{{ cp.problem.title }}</a></td>
+      <td><a href="{% url 'contest_problem' contest.slug cp.label %}">{{ cp.problem.label }}</a></td>
       <td class="mono hide-sm">{{ cp.problem.time_limit|floatformat:"-2" }}s / {{ cp.problem.memory_limit_mb }}MB</td>
       <td class="num">{% if cp.best is not None %}{{ cp.best|floatformat:"-2" }}<span style="color:var(--muted)">/{{ cp.problem.max_score|floatformat:"-2" }}</span>{% else %}<span style="color:var(--muted)">—</span>{% endif %}</td>
     </tr>

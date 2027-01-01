@@ -63,21 +63,39 @@ STATEMENT_TEMPLATE = {
 }
 
 
+def _is_greek(text: str) -> bool:
+    return any("\u0370" <= c <= "\u03ff" or "\u1f00" <= c <= "\u1fff" for c in text)
+
+
 class TaskForm(forms.ModelForm):
+    """`title` is the box for the Greek title, `title_en` for the English one.
+
+    The model stores the English (or only) title in `title` and the Greek one
+    in `title_el`; see save().
+    """
+    title = forms.CharField(max_length=200, required=False, label=gettext_lazy("Title in Greek"))
+    title_en = forms.CharField(max_length=200, required=False,
+                               label=gettext_lazy("Title in English (optional)"))
     statement_el = forms.CharField(required=False, widget=forms.Textarea)
     statement_en = forms.CharField(required=False, widget=forms.Textarea)
 
     class Meta:
         model = Problem
-        fields = ("title", "tags", "difficulty", "time_limit", "memory_limit_mb")
+        fields = ("tags", "difficulty", "time_limit", "memory_limit_mb")
         widgets = {"tags": forms.CheckboxSelectMultiple}
-        labels = {"title": gettext_lazy("Title"), "tags": gettext_lazy("Topics"),
+        labels = {"tags": gettext_lazy("Topics"),
                   "difficulty": gettext_lazy("Difficulty"),
                   "time_limit": gettext_lazy("Time limit (seconds)"),
                   "memory_limit_mb": gettext_lazy("Memory limit (MB)")}
 
     def __init__(self, *args, **kwargs):
         super().__init__(*args, **kwargs)
+        task = self.instance
+        if task.title_el:
+            self.initial["title"] = task.title_el
+            self.initial["title_en"] = task.title if task.title != task.title_el else ""
+        elif task.title:
+            self.initial["title" if _is_greek(task.title) else "title_en"] = task.title
         self.fields["tags"].label_from_instance = lambda tag: tag.label
         self.fields["difficulty"].choices = [("", "—"), *Problem.Difficulty.choices]
         for name, low, high in (("time_limit", 0.1, MAX_TIME_LIMIT),
@@ -89,6 +107,19 @@ class TaskForm(forms.ModelForm):
                 forms.fields.validators.MinValueValidator(low),
                 forms.fields.validators.MaxValueValidator(high)]
             self.fields[name].widget.attrs.update(min=low, max=high, step="any")
+
+
+    def clean(self):
+        data = super().clean()
+        if not data.get("title") and not data.get("title_en"):
+            self.add_error("title", _("Write a title."))
+        return data
+
+    def save(self, commit=True):
+        greek, english = self.cleaned_data["title"], self.cleaned_data["title_en"]
+        self.instance.title = english or greek
+        self.instance.title_el = greek
+        return super().save(commit)
 
 
 @teacher_required
@@ -107,7 +138,7 @@ def task_edit(request, code=None):
         with transaction.atomic():
             task = form.save(commit=False)
             if new:
-                task.code = authoring.make_code(task.title)
+                task.code = authoring.make_code(task.title_el or task.title)
                 task.owner = request.user
                 task.test_count = 0
             task.save()

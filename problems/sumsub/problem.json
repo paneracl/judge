@@ -1,6 +1,8 @@
 {
   "code": "sumsub",
   "title": "Sum of a sequence",
+  "title_el": "Άθροισμα ακολουθίας",
+  "difficulty": "easy",
   "tags": ["loops"],
   "time_limit": 1.0,
   "memory_limit_mb": 256,

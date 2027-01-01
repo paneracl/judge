@@ -17,8 +17,8 @@ import json
 
 from .forms import LANGUAGE_TEMPLATES, SubmitForm, submit_form_for
 from .judging import enqueue
-from .models import Contest, ContestProblem, Participation, Submission
-from .views import _sample_input_for, with_score_visibility
+from .models import Contest, ContestProblem, Draft, Participation, Submission
+from .views import _sample_input_for, _save_draft_for, with_score_visibility
 
 
 def _get_contest(slug, user) -> Contest:
@@ -218,6 +218,7 @@ def contest_submit(request, slug, label):
         source_name=form.cleaned_data.get("source_name", ""),
         feedback_mode="full",
     )
+    Draft.objects.filter(user=request.user, problem=submission.problem).delete()
     enqueue(submission)
     return redirect(submission)
 
@@ -246,6 +247,18 @@ def contest_run_code(request, slug, label):
     # runner directly rather than run_code, which would re-check is_public and
     # wrongly reject a sealed contest problem.
     return base_views._run_code_for(request, contest_problem.problem)
+
+
+@login_required
+def contest_save_draft(request, slug, label):
+    """Draft saving inside a contest, behind the same seal as the problem."""
+    contest = _get_contest(slug, request.user)
+    contest_problem = get_object_or_404(
+        ContestProblem.objects.select_related("problem"),
+        contest=contest, label=label.upper())
+    if not contest.can_see_problems(request.user):
+        raise Http404
+    return _save_draft_for(request, contest_problem.problem)
 
 
 def contest_clock(request, slug):

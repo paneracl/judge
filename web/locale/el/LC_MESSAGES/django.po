@@ -1272,3 +1272,21 @@ msgstr "Όλα τα προβλήματα"
 
 msgid "Tests"
 msgstr "Τεστ"
+
+msgid "Title in Greek"
+msgstr "Τίτλος στα Ελληνικά"
+
+msgid "Title in English (optional)"
+msgstr "Τίτλος στα Αγγλικά (προαιρετικά)"
+
+msgid "Write a title."
+msgstr "Γράψτε έναν τίτλο."
+
+msgid "This is the code you hadn't submitted yet."
+msgstr "Αυτός είναι ο κώδικας που δεν είχες υποβάλει ακόμη."
+
+msgid "Start again"
+msgstr "Ξεκίνα από την αρχή"
+
+msgid "Draft saved"
+msgstr "Το πρόχειρο αποθηκεύτηκε"

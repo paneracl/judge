@@ -1,11 +1,11 @@
 {% extends "core/base.html" %}
 {% load i18n %}
-{% block title %}{{ cp.label }}. {{ problem.title }}{% endblock %}
+{% block title %}{{ cp.label }}. {{ problem.label }}{% endblock %}
 {% block head_extra %}{% include "core/_katex.html" %}{% include "core/_editor.html" %}{% endblock %}
 {% block content %}
 <p class="sub" style="margin-bottom:.2rem"><a href="{{ contest.get_absolute_url }}">{{ contest.name }}</a>
   · <a href="{% url 'contest_scoreboard' contest.slug %}">{% translate "scoreboard" %}</a></p>
-<h1>{{ cp.label }}. {{ problem.title }}</h1>
+<h1>{{ cp.label }}. {{ problem.label }}</h1>
 <p class="sub">{{ problem.time_limit|floatformat:"-2" }} s ·
   {{ problem.memory_limit_mb }} MB ·
   {% blocktranslate with pts=problem.max_score|floatformat:"-2" %}{{ pts }} points{% endblocktranslate %}
@@ -24,6 +24,7 @@
 {% endif %}
 <form method="post" action="{% url 'contest_submit' contest.slug cp.label %}" enctype="multipart/form-data" class="card">
   {% csrf_token %}
+  {% if form.restored %}<p class="msg">{% translate "This is the code you hadn't submitted yet." %} <button type="button" class="linkbtn" id="draft-fresh">{% translate "Start again" %}</button></p>{% endif %}
   {% if editing %}<p class="msg">{% url 'submission_detail' editing.id as from_url %}{% blocktranslate with id=editing.id %}The editor holds the code of <a href="{{ from_url }}">submission #{{ id }}</a>. Submitting creates a new submission.{% endblocktranslate %}</p>{% endif %}
   {% if form.non_field_errors %}<ul class="errorlist">
     {% for e in form.non_field_errors %}<li>{{ e }}</li>{% endfor %}</ul>{% endif %}
@@ -43,7 +44,7 @@
     <div class="run-output" id="run-output" hidden></div>
   </div>
 
-  <p style="margin-top:1rem"><button type="submit">{% translate "Submit solution" %}</button></p>
+  <p style="margin-top:1rem"><button type="submit">{% translate "Submit solution" %}</button> <span class="hint" id="draft-status"{% if form.is_bound %} data-unsaved="1"{% endif %} data-url="{% url 'contest_save_draft' contest.slug cp.label %}" data-saved="{% translate 'Draft saved' %}" role="status"></span></p>
 </form>
 {% elif user.is_authenticated %}
 <div class="card">

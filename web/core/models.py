@@ -23,7 +23,7 @@ from django.contrib.auth.models import User
 from django.db import models
 from django.urls import reverse
 from django.utils import timezone
-from django.utils.translation import gettext, gettext_lazy as _
+from django.utils.translation import get_language, gettext, gettext_lazy as _
 
 
 class Tag(models.Model):
@@ -49,7 +49,6 @@ class Tag(models.Model):
     @property
     def label(self) -> str:
         """The name in the visitor's interface language."""
-        from django.utils.translation import get_language
         if self.name_el and (get_language() or "").startswith("el"):
             return self.name_el
         return self.name
@@ -64,6 +63,9 @@ class Problem(models.Model):
     code = models.SlugField(max_length=64, unique=True,
                             help_text="Directory name under PROBLEM_ROOT.")
     title = models.CharField(max_length=200)
+    title_el = models.CharField("Greek title", max_length=200, blank=True,
+                                help_text="Shown when the site is in Greek. "
+                                          "Leave blank to use the title.")
     is_public = models.BooleanField(default=False,
                                     help_text="Public: everyone can solve it and any "
                                               "teacher can use it. Otherwise only its owner, "
@@ -97,6 +99,13 @@ class Problem(models.Model):
 
     def get_absolute_url(self) -> str:
         return reverse("problem_detail", args=[self.code])
+
+    @property
+    def label(self) -> str:
+        """The title in the visitor's interface language."""
+        if self.title_el and (get_language() or "").startswith("el"):
+            return self.title_el
+        return self.title
 
     @property
     def package_dir(self):
@@ -479,6 +488,24 @@ VERDICT_LABELS = {
     "IE": _("Judge Error"),
     "SK": _("Skipped"),
 }
+
+
+class Draft(models.Model):
+    """Code a student has typed but not submitted yet.
+
+    Kept here rather than in the browser so that it follows them from school
+    to home, and so that the next person at a shared computer cannot read it.
+    Deleted when it is submitted.
+    """
+    user = models.ForeignKey(User, on_delete=models.CASCADE, related_name="drafts")
+    problem = models.ForeignKey(Problem, on_delete=models.CASCADE, related_name="drafts")
+    language = models.CharField(max_length=16)
+    source = models.TextField()
+    updated_at = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        constraints = [models.UniqueConstraint(fields=["user", "problem"],
+                                               name="unique_draft")]
 
 
 class RunEvent(models.Model):

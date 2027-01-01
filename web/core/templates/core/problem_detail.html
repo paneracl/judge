@@ -1,9 +1,9 @@
 {% extends "core/base.html" %}
 {% load i18n %}
-{% block title %}{{ problem.code }} — {{ problem.title }}{% endblock %}
+{% block title %}{{ problem.code }} — {{ problem.label }}{% endblock %}
 {% block head_extra %}{% include "core/_katex.html" %}{% include "core/_editor.html" %}{% endblock %}
 {% block content %}
-<h1>{{ problem.title }}</h1>
+<h1>{{ problem.label }}</h1>
 <p class="sub"><span class="mono">{{ problem.code }}</span> ·
   {{ problem.time_limit|floatformat:"-2" }} s ·
   {{ problem.memory_limit_mb }} MB ·
@@ -21,6 +21,7 @@
 <h2 id="submit">{% translate "Submit" %}</h2>
 <form method="post" action="{% url 'submit' problem.code %}" enctype="multipart/form-data" class="card">
   {% csrf_token %}
+  {% if form.restored %}<p class="msg">{% translate "This is the code you hadn't submitted yet." %} <button type="button" class="linkbtn" id="draft-fresh">{% translate "Start again" %}</button></p>{% endif %}
   {% if editing %}<p class="msg">{% url 'submission_detail' editing.id as from_url %}{% blocktranslate with id=editing.id %}The editor holds the code of <a href="{{ from_url }}">submission #{{ id }}</a>. Submitting creates a new submission.{% endblocktranslate %}</p>{% endif %}
   {% if form.non_field_errors %}<ul class="errorlist">
     {% for e in form.non_field_errors %}<li>{{ e }}</li>{% endfor %}</ul>{% endif %}
@@ -45,7 +46,7 @@
     <div class="run-output" id="run-output" hidden></div>
   </div>
 
-  <p style="margin-top:1rem"><button type="submit">{% translate "Submit solution" %}</button></p>
+  <p style="margin-top:1rem"><button type="submit">{% translate "Submit solution" %}</button> <span class="hint" id="draft-status"{% if form.is_bound %} data-unsaved="1"{% endif %} data-url="{% url 'save_draft' problem.code %}" data-saved="{% translate 'Draft saved' %}" role="status"></span></p>
 </form>
 
 {% if recent %}

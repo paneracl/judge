@@ -1631,3 +1631,164 @@ class FooterTests(TestCase):
                              'href="https://www.coinformatics.org"',
                              'href="mailto:coinformatics@gmail.com"'):
                     self.assertContains(page, text, count=1)
+
+
+class DraftTests(TeacherBase):
+    """Unsent code is kept, comes back, and is nobody else's."""
+
+    def setUp(self):
+        super().setUp()
+        self.problem = self.task(self.ann, is_public=True)
+        self.url = "/problems/square/draft/"
+
+    def save(self, source, user=None, url=None, language="py3"):
+        return self.as_(user or self.s1).post(url or self.url,
+                                              {"language": language, "source": source})
+
+    def editor(self, user=None, url="/problems/square/"):
+        return self.as_(user or self.s1).get(url).context["form"]
+
+    def test_comes_back_with_its_language(self):
+        self.assertTrue(self.save("MY DRAFT").json()["saved"])
+        self.save("MY DRAFT 2")
+        form = self.editor()
+        self.assertEqual((form["source"].value(), form["language"].value()),
+                         ("MY DRAFT 2", "py3"))
+        self.assertContains(self.client.get("/problems/square/"), "submitted yet")
+        for other in (self.s2, self.ann, self.admin):
+            self.assertFalse(self.editor(other)["source"].value())
+
+    def test_submitting_removes_it(self):
+        from core.models import Draft
+        self.save("CODE")
+        self.client.post("/problems/square/submit/", {"language": "py3", "source": "CODE"})
+        self.assertFalse(Draft.objects.exists())
+        self.save("CODE\n")                     # a late save of the same code
+        self.assertFalse(Draft.objects.exists())
+        self.save("CODE, improved")
+        self.assertEqual(self.editor()["source"].value(), "CODE, improved")
+
+    def test_refused_submission_keeps_it(self):
+        from core.models import Draft
+        self.save("CODE")
+        with self.settings(SUBMIT_COOLDOWN_SECONDS=60):
+            self.submission(self.s1, self.problem)
+            page = self.client.post("/problems/square/submit/",
+                                    {"language": "py3", "source": "NEWER"})
+        self.assertContains(page, 'data-unsaved="1"')
+        self.assertEqual(Draft.objects.get().source, "CODE")
+
+    def test_empty_or_untouched_skeleton_is_not_a_draft(self):
+        from core.forms import LANGUAGE_TEMPLATES
+        from core.models import Draft
+        for source in ("", "  \n", LANGUAGE_TEMPLATES["cpp17"].replace("\n", "\r\n")):
+            self.save("SOMETHING")
+            self.assertFalse(self.save(source).json()["saved"])
+            self.assertFalse(Draft.objects.exists())
+
+    def test_earlier_submission_wins_when_asked_for(self):
+        earlier = self.submission(self.s1, self.problem)
+        self.save("DRAFT")
+        self.assertEqual(self.editor(url=f"/problems/square/?from={earlier.pk}")["source"].value(),
+                         "SOURCE")
+
+    def test_limits_and_access(self):
+        from core.models import Draft
+        with self.settings(MAX_SOURCE_BYTES=10):
+            self.assertEqual(self.save("x" * 11).status_code, 400)
+        self.assertEqual(self.save("x", language="cobol").status_code, 400)
+        self.assertEqual(self.client.get(self.url).status_code, 405)
+        self.client.logout()
+        self.assertEqual(self.client.post(self.url, {"source": "x"}).status_code, 302)
+        Problem.objects.update(is_public=False)
+        self.assertEqual(self.save("x").status_code, 404)
+        self.assertFalse(Draft.objects.exists())
+
+    def test_contest_seal(self):
+        Problem.objects.update(is_public=False)
+        now = timezone.now()
+        contest = Contest.objects.create(name="C", slug="c", is_listed=True,
+                                         start_time=now + timedelta(hours=1),
+                                         end_time=now + timedelta(hours=2))
+        ContestProblem.objects.create(contest=contest, problem=self.problem, label="A")
+        Participation.objects.create(contest=contest, user=self.s1)
+        url = "/contests/c/A/draft/"
+        self.assertEqual(self.save("x", url=url).status_code, 404)
+        Contest.objects.update(start_time=now - timedelta(hours=1))
+        self.assertTrue(self.save("IN CONTEST", url=url).json()["saved"])
+        self.assertEqual(self.editor(url="/contests/c/A/")["source"].value(), "IN CONTEST")
+        self.assertEqual(self.save("x", user=self.s2, url=url).status_code, 404)
+
+
+class GreekTitleTests(TeacherBase):
+
+    def get(self, user, url, language):
+        client = self.as_(user)
+        client.cookies["django_language"] = language
+        return client.get(url)
+
+    def create(self, **titles):
+        self.as_(self.ann).post("/teacher/tasks/new/", {
+            "statement_el": "x", "time_limit": "1", "memory_limit_mb": "256", **titles})
+        return Problem.objects.latest("pk")
+
+    def test_shown_in_the_visitors_language(self):
+        task = self.task(self.ann, is_public=True)
+        Problem.objects.update(title="EnglishName", title_el="ΕλληνικόΌνομα")
+        room = self.classroom(self.ann, self.s1, tasks=[task])
+        submission = self.submission(self.s1, task)
+        for user, url in [(self.s1, "/"), (self.s1, "/problems/square/"),
+                          (self.s1, submission.get_absolute_url()),
+                          (self.s1, f"/classes/{room.pk}/"),
+                          (self.ann, f"/teacher/classes/{room.pk}/"),
+                          (self.ann, f"/teacher/classes/{room.pk}/tasks/"),
+                          (self.ann, "/teacher/"), (self.ann, "/teacher/tasks/square/")]:
+            with self.subTest(url=url):
+                greek, english = self.get(user, url, "el"), self.get(user, url, "en")
+                self.assertContains(greek, "ΕλληνικόΌνομα")
+                self.assertNotContains(greek, "EnglishName")
+                self.assertContains(english, "EnglishName")
+                self.assertNotContains(english, "ΕλληνικόΌνομα")
+
+    def test_teacher_form(self):
+        from core import authoring
+        for given, stored, code in [
+                ({"title": "Ελλ", "title_en": "Eng"}, ("Eng", "Ελλ"), "ell"),
+                ({"title": "Μόνο", "title_en": ""}, ("Μόνο", "Μόνο"), "mono"),
+                ({"title": "", "title_en": "Only"}, ("Only", ""), "only")]:
+            task = self.create(**given)
+            self.assertEqual((task.title, task.title_el, task.code), (*stored, code))
+            self.assertEqual(authoring.read_spec(task)["title_el"], stored[1])
+            page = self.client.get(f"/teacher/tasks/{task.code}/edit/").context["form"]
+            self.assertEqual((page["title"].value() or "", page["title_en"].value() or ""),
+                             (given["title"], given["title_en"]))
+        before = Problem.objects.count()
+        self.create(title="", title_en="")
+        self.assertEqual(Problem.objects.count(), before)
+
+    def test_import(self):
+        from core.packages import import_package
+        from django.conf import settings
+        source = settings.REPO_ROOT / "problems" / "lift"
+        problem, _w, _n = import_package(source)
+        self.assertEqual((problem.title, problem.title_el, problem.difficulty),
+                         ("The lift", "Ο ανελκυστήρας", "easy"))
+        # A package without them leaves what was typed on the site.
+        import json
+        import shutil
+        copy = settings.PROBLEM_ROOT.parent / f"{settings.PROBLEM_ROOT.name}-copy"
+        shutil.copytree(source, copy)
+        self.addCleanup(shutil.rmtree, copy)
+        spec = json.loads((copy / "problem.json").read_text())
+        del spec["title_el"], spec["difficulty"]
+        (copy / "problem.json").write_text(json.dumps(spec))
+        problem, _w, _n = import_package(copy)
+        self.assertEqual((problem.title_el, problem.difficulty), ("Ο ανελκυστήρας", "easy"))
+
+    def test_every_topic_has_a_bundled_problem(self):
+        import json
+        from core.models import Tag
+        from django.conf import settings
+        used = {tag for p in (settings.REPO_ROOT / "problems").glob("*/problem.json")
+                for tag in json.loads(p.read_text())["tags"]}
+        self.assertEqual(used, set(Tag.objects.values_list("slug", flat=True)))

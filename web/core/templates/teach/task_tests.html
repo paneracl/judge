@@ -1,10 +1,10 @@
 {% extends "core/base.html" %}
 {% load i18n static %}
-{% block title %}{% translate "Tests" %} — {{ task.title }}{% endblock %}
+{% block title %}{% translate "Tests" %} — {{ task.label }}{% endblock %}
 {% block content %}
 {% include "teach/_tabs.html" with tab="tasks" %}
 <h1>{% translate "Tests" %}</h1>
-<p class="sub"><a href="{% url 'task_home' task.code %}">{{ task.title }}</a></p>
+<p class="sub"><a href="{% url 'task_home' task.code %}">{{ task.label }}</a></p>
 {% for e in errors %}<div class="msg error">{{ e }}</div>{% endfor %}
 
 {% if simple %}

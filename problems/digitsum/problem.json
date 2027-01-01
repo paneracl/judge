@@ -1,6 +1,8 @@
 {
   "code": "digitsum",
   "title": "Sum of digits",
+  "title_el": "Άθροισμα ψηφίων",
+  "difficulty": "easy",
   "tags": [
     "loops"
   ],

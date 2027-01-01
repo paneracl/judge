@@ -1,0 +1,17 @@
+{
+  "code": "topgrade",
+  "title": "Top of the class",
+  "title_el": "Ο καλύτερος βαθμός",
+  "difficulty": "easy",
+  "tags": [
+    "structures"
+  ],
+  "time_limit": 1.0,
+  "memory_limit_mb": 256,
+  "checker": {
+    "type": "token"
+  },
+  "subtasks": [
+    {"index": 1, "points": 100, "aggregation": "min", "tests": ["01", "02", "03", "04", "05", "06"]}
+  ]
+}

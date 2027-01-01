@@ -193,7 +193,7 @@ def class_tasks(request, pk):
     query = request.GET.get("q", "").strip()[:80]
     tag, level = request.GET.get("tag", ""), request.GET.get("level", "")
     if query:
-        library = library.filter(Q(title__icontains=query) | Q(code__icontains=query))
+        library = library.filter(Q(title__icontains=query) | Q(title_el__icontains=query) | Q(code__icontains=query))
     if tag:
         library = library.filter(tags__slug=tag)
     if level in Problem.Difficulty.values:
@@ -228,7 +228,7 @@ def class_export(request, pk):
             cell.data_type = "s"       # a name starting with "=" is not a formula
         return cell
 
-    headings = [_("Full name"), _("Username"), *[t.problem.title for t in tasks],
+    headings = [_("Full name"), _("Username"), *[t.problem.label for t in tasks],
                 _("Solved"), _("Total")]
     for column, heading in enumerate(headings, 1):
         cell = put(1, column, heading)

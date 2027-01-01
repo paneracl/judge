@@ -1,0 +1,17 @@
+{
+  "code": "seats",
+  "title": "Free seats",
+  "title_el": "Ελεύθερες θέσεις",
+  "difficulty": "easy",
+  "tags": [
+    "2d-arrays"
+  ],
+  "time_limit": 1.0,
+  "memory_limit_mb": 256,
+  "checker": {
+    "type": "token"
+  },
+  "subtasks": [
+    {"index": 1, "points": 100, "aggregation": "min", "tests": ["01", "02", "03", "04", "05", "06", "07"]}
+  ]
+}

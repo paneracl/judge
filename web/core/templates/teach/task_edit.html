@@ -1,6 +1,6 @@
 {% extends "core/base.html" %}
 {% load i18n static %}
-{% block title %}{% if task %}{{ task.title }}{% else %}{% translate "New task" %}{% endif %}{% endblock %}
+{% block title %}{% if task %}{{ task.label }}{% else %}{% translate "New task" %}{% endif %}{% endblock %}
 {% block head_extra %}{% include "core/_katex.html" %}<script src="{% static 'core/statement-editor.js' %}" defer></script>{% endblock %}
 {% block content %}
 {% include "teach/_tabs.html" with tab="tasks" %}
@@ -9,9 +9,11 @@
 <form method="post" data-preview-url="{% url 'statement_preview' %}">
   {% csrf_token %}
   {{ form.non_field_errors }}
-  <label for="id_title">{% translate "Title" %}</label>
-  <input type="text" id="id_title" name="title" maxlength="200" required value="{{ form.title.value|default_if_none:'' }}">
+  <label for="id_title">{{ form.title.label }}</label>
+  <input type="text" id="id_title" name="title" maxlength="200" value="{{ form.title.value|default_if_none:'' }}">
   {{ form.title.errors }}
+  <label for="id_title_en">{{ form.title_en.label }}</label>
+  <input type="text" id="id_title_en" name="title_en" maxlength="200" value="{{ form.title_en.value|default_if_none:'' }}">
 
   <label for="id_statement_el">{% translate "Statement in Greek" %}</label>
   {% include "teach/_md_card.html" with code="el" value=form.statement_el.value label="Ελληνικά" %}

@@ -15,9 +15,9 @@
 <div class="code-head"><h2>{% translate "Results" %}</h2><span class="code-actions">
   {% if rows and tasks %}<a href="{% url 'class_export' classroom.pk %}">{% translate "Download for Excel" %}</a>{% endif %}
   <a class="btn" href="{% url 'class_tasks' classroom.pk %}">{% translate "Choose tasks" %}</a></span></div>
-{% for t in tasks %}{% if t.stale %}<p class="msg warning">{% blocktranslate with title=t.problem.title %}The tests of “{{ title }}” changed after some of these solutions were graded.{% endblocktranslate %}</p>{% endif %}{% endfor %}
+{% for t in tasks %}{% if t.stale %}<p class="msg warning">{% blocktranslate with title=t.problem.label %}The tests of “{{ title }}” changed after some of these solutions were graded.{% endblocktranslate %}</p>{% endif %}{% endfor %}
 {% if rows and tasks %}<div class="wide"><table class="results"><thead><tr><th>{% translate "Student" %}</th>
-  {% for t in tasks %}<th class="num"><a href="{{ t.problem.get_absolute_url }}">{{ t.problem.title|truncatechars:22 }}</a></th>{% endfor %}<th class="num">{% translate "Solved" %}</th><th class="num">{% translate "Total" %}</th></tr></thead>
+  {% for t in tasks %}<th class="num"><a href="{{ t.problem.get_absolute_url }}">{{ t.problem.label|truncatechars:22 }}</a></th>{% endfor %}<th class="num">{% translate "Solved" %}</th><th class="num">{% translate "Total" %}</th></tr></thead>
   <tbody>{% for r in rows %}<tr><td title="{{ r.username }}">{{ r.first_name|default:r.username }}</td>
   {% for c in r.cells %}<td class="num{% if c.full %} full{% elif c.score %} part{% endif %}{% if c.late %} late{% endif %}">{% if c.score == None %}<span style="color:var(--muted)">·</span>{% else %}<a href="{% url 'submission_detail' c.submission_id %}">{{ c.score|floatformat:"-1" }}</a>{% endif %}</td>{% endfor %}
   <td class="num">{{ r.solved }}/{{ tasks|length }}</td><td class="num">{{ r.total|floatformat:"-1" }}</td></tr>{% endfor %}

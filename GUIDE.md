@@ -220,6 +220,10 @@ Worth knowing, so you can answer questions:
   subtask scores only, verdict alone) depends on the contest's feedback
   setting.
 
+- **Drafts.** Code is saved as it is typed and comes back on any computer the
+  student signs in to, until they submit it or press **Start again**. Nobody
+  else sees it on the site.
+
 - **No expected answers.** On a wrong answer a student sees where their output
   first differs, not what the answer was; otherwise a task can be solved by
   copying answers test by test. The first test is the exception, because its
@@ -234,6 +238,10 @@ admin) to Greek, and each browser remembers its choice. Verdict codes (AC,
 WA, TLE, MLE …) stay in English on purpose: they are what students meet in
 real competitions. Problem statements have their own Greek/English switch,
 as before.
+
+Each problem has a title and an optional Greek title, shown in the same way;
+without a Greek one the main title is used. In `problem.json` they are
+`"title"` and `"title_el"`.
 
 Each tag has an English name and an optional Greek name (Admin → Tags,
 "Greek name"); the problem list shows whichever matches the interface.

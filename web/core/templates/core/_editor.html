@@ -56,6 +56,57 @@ document.addEventListener("DOMContentLoaded", function () {
     });
   }
 
+  // --- Drafts -------------------------------------------------------------
+  // Unsent code is kept on the server a few seconds after the last change, and
+  // when the page is left. Saving stops once the form has been sent.
+  var draftBox = document.getElementById("draft-status");
+  if (draftBox) {
+    var draftForm = textarea.closest("form");
+    var lastSeen = window.OJEditor.getValue();
+    // After a refused submission the page holds code the server doesn't have.
+    var lastSaved = draftBox.dataset.unsaved ? null : lastSeen;
+    var lastLang = langSelect ? langSelect.value : "", savedLang = lastLang;
+    var idle = 0, sending = false, sent = false;
+    function draftBody() {
+      var body = new URLSearchParams();
+      body.set("csrfmiddlewaretoken", draftForm.querySelector("[name=csrfmiddlewaretoken]").value);
+      body.set("language", langSelect ? langSelect.value : "cpp17");
+      body.set("source", window.OJEditor.getValue());
+      return body;
+    }
+    function changed() {
+      return window.OJEditor.getValue() !== lastSaved || (langSelect && langSelect.value !== savedLang);
+    }
+    setInterval(function () {
+      var now = window.OJEditor.getValue(), lang = langSelect ? langSelect.value : "";
+      if (now !== lastSeen || lang !== lastLang) {
+        lastSeen = now; lastLang = lang; idle = 0; draftBox.textContent = ""; return;
+      }
+      if (sent || sending || !changed() || ++idle < 2) return;
+      sending = true; idle = 0;
+      fetch(draftBox.dataset.url, { method: "POST", body: draftBody() })
+        .then(function (r) { return r.ok ? r.json() : Promise.reject(); })
+        .then(function (d) {
+          lastSaved = now; savedLang = lang;
+          if (window.OJEditor.getValue() === now) draftBox.textContent = d.saved ? draftBox.dataset.saved : "";
+        })
+        .catch(function () { idle = -10; })
+        .finally(function () { sending = false; });
+    }, 1000);
+    window.addEventListener("pagehide", function () {
+      if (!sent && changed() && navigator.sendBeacon) navigator.sendBeacon(draftBox.dataset.url, draftBody());
+    });
+    draftForm.addEventListener("submit", function () { sent = true; });
+    // Coming back with the Back button shows this page again, still alive.
+    window.addEventListener("pageshow", function (ev) { if (ev.persisted) sent = false; });
+    var fresh = document.getElementById("draft-fresh");
+    if (fresh) fresh.addEventListener("click", function () {
+      var lang = langSelect ? langSelect.value : "cpp17";
+      window.OJEditor.setValue(templates[lang] || "");
+      fresh.closest(".msg").remove();
+    });
+  }
+
   // React to the theme toggle firing elsewhere on the page.
   window.addEventListener("oj-theme-change", function (ev) {
     window.OJEditor.setDark(ev.detail.dark);

@@ -1,6 +1,8 @@
 {
   "code": "ticket",
   "title": "Cinema ticket",
+  "title_el": "Εισιτήριο κινηματογράφου",
+  "difficulty": "easy",
   "tags": [
     "if-else"
   ],
