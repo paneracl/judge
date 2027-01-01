@@ -25,7 +25,8 @@ import json
 
 from .forms import LANGUAGE_TEMPLATES, RegisterForm, SubmitForm, submit_form_for
 from .judging import enqueue, enqueue_run
-from .models import Contest, Draft, Problem, RunEvent, RunJob, Submission, Tag
+from .models import (VERDICT_ADVICE, Contest, Draft, Problem, RunEvent, RunJob,
+                     Submission, Tag)
 
 from judge import Problem as JudgeProblem, languages
 
@@ -232,6 +233,21 @@ def _student_message(test, sample_test) -> str:
     return ""
 
 
+def _advice(submission, subtasks) -> str:
+    """One hint about the verdict, from what this viewer can already see.
+
+    "Partial" says only that some tests failed. When the first failed test on
+    the page timed out or crashed, that is the more useful thing to talk about.
+    """
+    verdict = submission.verdict
+    if verdict == "PA":
+        failed = [test.verdict for subtask in subtasks for test in subtask.visible_tests
+                  if test.verdict not in ("AC", "SK")]
+        if failed and failed[0] in VERDICT_ADVICE:
+            verdict = failed[0]
+    return VERDICT_ADVICE.get(verdict, "")
+
+
 def _sample_test_for(problem) -> str | None:
     if not problem.package_exists:
         return None
@@ -290,6 +306,7 @@ def submission_detail(request, pk):
 
     return render(request, "core/submission_detail.html", {
         "submission": submission,
+        "advice": _advice(submission, subtasks),
         "message": message,
         "subtasks": [] if level == "minimal" else subtasks,
         "detail_level": level,

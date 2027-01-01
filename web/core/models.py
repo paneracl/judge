@@ -497,6 +497,24 @@ VERDICT_LABELS = {
     "SK": _("Skipped"),
 }
 
+# What to try next, in one or two sentences a beginner can act on.
+_WRONG = _("Print only what the task asks for, without messages such as “Give a number:”. "
+           "Then try special cases: zero, a negative number, equal numbers, the largest number.")
+VERDICT_ADVICE = {
+    "AC": _("Your solution passed every test."),
+    "PA": _WRONG,
+    "WA": _WRONG,
+    "TLE": _("Your program did not finish in time. Check that every loop ends. "
+             "If it does, look for a way with fewer steps."),
+    "MLE": _("Your program used too much memory. Check the size of your arrays and lists."),
+    "RE": _("Your program stopped with an error while running. Common causes: a position outside "
+            "an array or list, division by zero, or reading the input in the wrong form. "
+            "Press “Run code” with the example to see the error."),
+    "CE": _("The program could not be compiled, so no test was run. Start from the first error "
+            "below: the others are often caused by it."),
+    "OLE": _("Your program printed far too much. Check that the loop that prints ends."),
+}
+
 
 class Draft(models.Model):
     """Code a student has typed but not submitted yet.

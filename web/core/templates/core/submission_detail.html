@@ -19,6 +19,7 @@
     <span class="v v-{{ submission.verdict }}">{{ submission.verdict }}</span>
     <span style="margin-left:.5rem;color:var(--muted)">{{ submission.verdict_label }}</span>
   </p>
+  {% if advice %}<p class="advice">{{ advice }}</p>{% endif %}
   {% if not hide_score %}<p class="total">{{ submission.score|floatformat:"-2" }}<span class="of"> / {{ submission.max_score|floatformat:"-2" }}</span></p>{% endif %}
 
   {% if subtasks %}

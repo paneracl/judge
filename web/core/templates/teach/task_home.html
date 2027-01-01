@@ -24,6 +24,8 @@
   </form>
 </div>
 
+{% if for_nothing %}<div class="msg warning">{% blocktranslate with n=for_nothing|floatformat:"-2" %}A program that prints nothing would get {{ n }} points, because some tests expect no output. Open “Edit tests” and choose “All tests must pass” for that group.{% endblocktranslate %}</div>{% endif %}
+
 {% if outdated %}<div class="card">
   <p style="margin-top:0">{% blocktranslate with n=outdated %}You changed the tests or limits after {{ n }} submissions were graded. Their scores are from the old version.{% endblocktranslate %}</p>
   <form method="post" action="{% url 'task_action' task.code %}">{% csrf_token %}<button class="btn-plain" name="action" value="regrade">{% translate "Grade them again" %}</button></form>

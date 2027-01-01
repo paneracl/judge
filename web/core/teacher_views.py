@@ -246,6 +246,7 @@ def task_home(request, code):
         "has_statement": _has_statement(task),
         "solved": solved,
         "outdated": outdated,
+        "for_nothing": authoring.points_for_nothing(task),
         "submission_count": task.submissions.count(),
         "used_in": task.class_tasks.select_related("classroom__teacher"),
         "can_delete": _can_delete(task),
@@ -327,6 +328,11 @@ def task_tests(request, code):
                 if abs(total - 100) > 1e-6:
                     messages.warning(request, _("The groups add up to %(n)g points, not 100.")
                                      % {"n": total})
+                blank = sum(not t.size and not t.output.strip() for g in groups for t in g.tests)
+                if blank:
+                    messages.warning(request, _(
+                        "Tests with no expected output: %(n)d. In those the program must print "
+                        "nothing. If you left one empty by mistake, fill it in.") % {"n": blank})
                 messages.success(request, _("Tests saved."))
                 return redirect("task_home", task.code)
     if groups is None and simple:
@@ -367,11 +373,12 @@ def _groups_from(data) -> tuple[list, list[str]]:
         if not size and not text_in.strip() and not text_out.strip():
             continue                                # an empty row
         target.tests.append(authoring.EditTest(keep, text_in, text_out, size))
-        if not size and not text_out.strip():
-            errors.append(_("Every test needs an expected output."))
     groups = [g for g in groups if g.tests] or [authoring.Group(tests=[authoring.EditTest()])]
-    if not any(t.size or t.output.strip() for g in groups for t in g.tests):
+    tests = [t for g in groups for t in g.tests]
+    if not any(t.size or t.input.strip() or t.output.strip() for t in tests):
         errors.append(_("Add at least one test."))
+    elif not any(t.size or t.output.strip() for t in tests):
+        errors.append(_("At least one test must have an expected output."))
     if sum(len(g.tests) for g in groups) > MAX_TESTS:
         errors.append(_("At most %(n)d tests are allowed.") % {"n": MAX_TESTS})
     return groups, list(dict.fromkeys(errors))

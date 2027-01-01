@@ -793,9 +793,6 @@ msgstr "Οι μονάδες πρέπει να είναι αριθμός από 0
 msgid "The form was incomplete. Please try again."
 msgstr "Η φόρμα ήταν ελλιπής. Δοκιμάστε ξανά."
 
-msgid "Every test needs an expected output."
-msgstr "Κάθε τεστ χρειάζεται αναμενόμενη έξοδο."
-
 msgid "Add at least one test."
 msgstr "Προσθέστε τουλάχιστον ένα τεστ."
 
@@ -1431,3 +1428,38 @@ msgstr "Μεταφόρτωση των τεστ σε zip"
 
 msgid "The zip can hold only tests, named 01.in and 01.ans or, as on HackerRank, input00.txt and output00.txt. It can also be a whole task with a problem.json."
 msgstr "Το zip μπορεί να έχει μόνο τεστ, με ονόματα 01.in και 01.ans ή, όπως στο HackerRank, input00.txt και output00.txt. Μπορεί επίσης να είναι ολόκληρο πρόβλημα με problem.json."
+
+msgid "Print only what the task asks for, without messages such as “Give a number:”. Then try special cases: zero, a negative number, equal numbers, the largest number."
+msgstr "Τύπωσε μόνο ό,τι ζητά η άσκηση, χωρίς μηνύματα όπως «Δώσε αριθμό:». Μετά δοκίμασε ειδικές περιπτώσεις: μηδέν, αρνητικό αριθμό, ίσους αριθμούς, τον μεγαλύτερο αριθμό."
+
+msgid "Your solution passed every test."
+msgstr "Η λύση σου πέρασε όλα τα τεστ."
+
+msgid "Your program did not finish in time. Check that every loop ends. If it does, look for a way with fewer steps."
+msgstr "Το πρόγραμμά σου δεν τελείωσε στον διαθέσιμο χρόνο. Έλεγξε ότι κάθε επανάληψη τερματίζει. Αν τερματίζει, ψάξε έναν τρόπο με λιγότερα βήματα."
+
+msgid "Your program used too much memory. Check the size of your arrays and lists."
+msgstr "Το πρόγραμμά σου χρησιμοποίησε πάρα πολλή μνήμη. Έλεγξε το μέγεθος των πινάκων και των λιστών σου."
+
+msgid "Your program stopped with an error while running. Common causes: a position outside an array or list, division by zero, or reading the input in the wrong form. Press “Run code” with the example to see the error."
+msgstr "Το πρόγραμμά σου σταμάτησε με σφάλμα κατά την εκτέλεση. Συνηθισμένες αιτίες: θέση έξω από τα όρια πίνακα ή λίστας, διαίρεση με το μηδέν ή λάθος τρόπος ανάγνωσης της εισόδου. Πάτησε «Εκτέλεση κώδικα» με το παράδειγμα για να δεις το σφάλμα."
+
+msgid "The program could not be compiled, so no test was run. Start from the first error below: the others are often caused by it."
+msgstr "Το πρόγραμμα δεν μεταγλωττίστηκε, οπότε δεν έτρεξε κανένα τεστ. Ξεκίνα από το πρώτο σφάλμα πιο κάτω: τα υπόλοιπα συχνά οφείλονται σε αυτό."
+
+msgid "Your program printed far too much. Check that the loop that prints ends."
+msgstr "Το πρόγραμμά σου τύπωσε υπερβολικά πολλά. Έλεγξε ότι η επανάληψη που τυπώνει τερματίζει."
+
+msgid "At least one test must have an expected output."
+msgstr "Τουλάχιστον ένα τεστ πρέπει να έχει αναμενόμενη έξοδο."
+
+#, python-format
+msgid "Tests with no expected output: %(n)d. In those the program must print nothing. If you left one empty by mistake, fill it in."
+msgstr "Τεστ χωρίς αναμενόμενη έξοδο: %(n)d. Σε αυτά το πρόγραμμα δεν πρέπει να τυπώσει τίποτα. Αν αφήσατε κάποιο κενό κατά λάθος, συμπληρώστε το."
+
+msgid "Empty: the program must print nothing"
+msgstr "Κενό: το πρόγραμμα δεν πρέπει να τυπώσει τίποτα"
+
+#, python-format
+msgid "A program that prints nothing would get %(n)s points, because some tests expect no output. Open “Edit tests” and choose “All tests must pass” for that group."
+msgstr "Ένα πρόγραμμα που δεν τυπώνει τίποτα θα έπαιρνε %(n)s μονάδες, επειδή ορισμένα τεστ δεν περιμένουν έξοδο. Ανοίξτε την «Επεξεργασία τεστ» και επιλέξτε «Πρέπει να περάσουν όλα τα τεστ» για εκείνη την ομάδα."

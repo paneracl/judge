@@ -104,6 +104,38 @@ def load_groups(problem) -> list[Group]:
     return groups
 
 
+def points_for_nothing(problem) -> float:
+    """What a program that prints nothing would score.
+
+    Some tasks rightly expect no output for some inputs ("print a message if
+    the numbers are equal"). When each test gives a share of the points, an
+    empty program then collects them, which a teacher seldom intends.
+    """
+    spec = read_spec(problem)
+    if (spec.get("checker") or {}).get("type", "token") == "custom":
+        return 0.0
+    folder = problem.package_dir / spec.get("tests_dir", "tests")
+
+    def is_blank(name) -> bool:
+        path = folder / f"{name}.ans"
+        try:
+            return path.stat().st_size <= 64 and not path.read_bytes().strip()
+        except OSError:
+            return False
+
+    total = 0.0
+    for subtask in spec.get("subtasks") or []:
+        blank = [is_blank(name) for name in subtask.get("tests", [])]
+        if not blank:
+            continue
+        points = float(subtask.get("points", 0))
+        if subtask.get("aggregation", "min") == "sum":
+            total += points * sum(blank) / len(blank)
+        elif all(blank):
+            total += points
+    return round(total, 2)
+
+
 def _text(value: str) -> str:
     value = value.replace("\r\n", "\n").rstrip()
     return value + "\n" if value else ""

@@ -864,6 +864,36 @@ class HiddenAnswerTests(TestCase):
         for text in ("SECRET-A", "SECRET-F", "expected 987 tokens"):
             self.assertContains(page, text)
 
+    def test_each_verdict_says_what_to_try_next(self):
+        from core.models import SubmissionTest
+        for verdict, text in (("AC", "passed every test"), ("WA", "Print only what"),
+                              ("TLE", "every loop ends"), ("MLE", "too much memory"),
+                              ("RE", "division by zero"), ("CE", "first error"),
+                              ("OLE", "far too much"), ("IE", None), ("SK", None)):
+            with self.subTest(verdict=verdict):
+                Submission.objects.update(verdict=verdict)
+                page = self.page(self.student)
+                if text:
+                    self.assertContains(page, text)
+                else:
+                    self.assertNotContains(page, 'class="advice"')
+        # Partial: talk about the first test that failed.
+        Submission.objects.update(verdict="PA")
+        self.assertContains(self.page(self.student), "Print only what")
+        SubmissionTest.objects.filter(name="01").update(verdict="AC")
+        SubmissionTest.objects.filter(name="02").update(verdict="TLE")
+        self.assertContains(self.page(self.student), "every loop ends")
+        # A contest that hides the tests must not reveal why one failed.
+        from django.utils import timezone
+        from datetime import timedelta
+        now = timezone.now()
+        Submission.objects.update(contest=Contest.objects.create(
+            name="C", slug="c-advice", start_time=now - timedelta(hours=1),
+            end_time=now + timedelta(hours=1), feedback="subtask"))
+        page = self.page(self.student)
+        self.assertContains(page, "Print only what")
+        self.assertNotContains(page, "every loop ends")
+
     def test_judge_exception_is_not_shown_to_students(self):
         Submission.objects.update(message="FileNotFoundError: /srv/oj/problems/x")
         self.assertNotContains(self.page(self.student), "/srv/oj")
@@ -1076,7 +1106,7 @@ class TaskEditorTests(TeacherBase):
     def test_mistakes_are_explained_and_nothing_is_lost(self):
         task = self.task(self.ann)
         before = self.files(task)
-        for groups, message in [([("100", "min", [("TYPED", "")])], "needs an expected output"),
+        for groups, message in [([("100", "min", [("TYPED", "")])], "must have an expected output"),
                                 ([("abc", "min", [("TYPED", "1")])], "must be a number"),
                                 ([("-5", "min", [("TYPED", "1")])], "must be a number"),
                                 ([("nan", "min", [("TYPED", "1")])], "must be a number"),
@@ -1087,6 +1117,24 @@ class TaskEditorTests(TeacherBase):
                 if groups[0][2][0][0]:
                     self.assertContains(page, "TYPED")
         self.assertEqual(self.files(task), before)
+
+    def test_a_test_may_expect_no_output(self):
+        """"Print a message if the numbers are equal": for 4 6, nothing."""
+        task = self.task(self.ann)
+        rows = [("5 5", "Equal"), ("4 6", ""), ("1 0", " \n"), ("7 7", "Equal")]
+        page = self.save_tests(task.code, [("100", "sum", rows)])
+        self.assertContains(page, "Tests with no expected output: 2")
+        self.assertContains(page, "prints nothing would get 50 points")
+        self.assertEqual([self.files(task)[f"0{i}.ans"] for i in (1, 2, 3, 4)],
+                         ["Equal\n", "", "", "Equal\n"])
+        page = self.save_tests(task.code, [("0", "min", rows[:1]), ("100", "min", rows[1:])])
+        self.assertContains(page, "Tests with no expected output: 2")
+        self.assertNotContains(page, "prints nothing would get")
+        # A group of nothing but blanks is free even when all must pass.
+        page = self.save_tests(task.code, [("70", "min", rows[:1]), ("30", "min", rows[1:3])])
+        self.assertContains(page, "prints nothing would get 30 points")
+        page = self.save_tests(task.code, [("100", "min", rows[:1] + rows[3:])])
+        self.assertNotContains(page, "no expected output")
 
     def test_large_test_is_kept(self):
         task = self.task(self.ann)

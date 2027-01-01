@@ -5,7 +5,7 @@
   {% else %}<div class="pair">
     <div><label>{% translate "Input" %}<textarea name="t_input" spellcheck="false">
 {{ t.input }}</textarea></label></div>
-    <div><label>{% translate "Expected output" %}<textarea name="t_output" spellcheck="false">
+    <div><label>{% translate "Expected output" %}<textarea name="t_output" spellcheck="false" placeholder="{% translate 'Empty: the program must print nothing' %}">
 {{ t.output }}</textarea></label></div>
   </div>{% endif %}
   <button type="button" class="linkbtn" data-do="drop-test" style="font-size:.85rem">{% translate "Remove test" %}</button>
