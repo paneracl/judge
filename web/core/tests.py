@@ -1617,3 +1617,17 @@ class TeacherGuideTests(TestCase):
             for path in re.findall(r"<strong>([^<]+→[^<]+)</strong>", page):
                 for part in path.split(" → "):
                     self.assertIn(part, labels)
+
+
+class FooterTests(TestCase):
+
+    def test_same_footer_in_both_languages(self):
+        for language in ("en", "el"):
+            self.client.cookies["django_language"] = language
+            for url in ("/", "/accounts/login/", "/teacher/guide/"):
+                page = self.client.get(url)
+                for text in (f"© {timezone.localdate().year}", "Ολυμπιάδα Πληροφορικής",
+                             "Cyprus Olympiad in Informatics",
+                             'href="https://www.coinformatics.org"',
+                             'href="mailto:coinformatics@gmail.com"'):
+                    self.assertContains(page, text, count=1)

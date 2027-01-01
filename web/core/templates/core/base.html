@@ -77,6 +77,11 @@ header.site{border-bottom:1px solid var(--rule);background:var(--card)}
 .bar .who{font-size:.85rem;color:var(--muted)}
 
 main{max-width:980px;margin:0 auto;padding:1.5rem 1rem 4rem}
+/* Short pages: keep the footer at the bottom of the window. */
+body{min-height:100vh;display:flex;flex-direction:column}
+main{flex:1 0 auto;width:100%;box-sizing:border-box}
+.site-footer{border-top:1px solid var(--rule);padding:1.1rem 1rem;text-align:center;
+  font-size:.82rem;line-height:1.8;color:var(--muted)}
 h1{font-size:1.6rem;margin:.2rem 0 .1rem;letter-spacing:-.01em}
 h2{font-size:1.05rem;margin:2rem 0 .6rem;text-transform:uppercase;
    letter-spacing:.08em;color:var(--muted);font-weight:600}
@@ -178,6 +183,7 @@ pre{background:var(--pre-bg,#11202e);color:var(--pre-fg,#e6e9ec);padding:.8rem;b
 .statement table{margin:.9rem 0;width:auto;min-width:min(100%,320px)}
 .statement th,.statement td{border:1px solid var(--rule);padding:.35rem .7rem;
   text-transform:none;letter-spacing:normal;font-size:.94rem;color:var(--ink)}
+.statement tr:last-child td{border-bottom:1px solid var(--rule)}
 .statement th{background:var(--code-inline);font-weight:600}
 .statement blockquote{margin:.9rem 0;padding:.1rem 0 .1rem 1rem;
   border-left:3px solid var(--rule);color:var(--muted)}
@@ -361,6 +367,11 @@ pre{background:var(--pre-bg,#11202e);color:var(--pre-fg,#e6e9ec);padding:.8rem;b
   {% endfor %}{% endif %}
   {% block content %}{% endblock %}
 </main>
+{# Deliberately not translated: both names appear in both languages. #}
+<footer class="site-footer">
+  <div>© {% now "Y" %} <span lang="el">Ολυμπιάδα Πληροφορικής</span> / <span lang="en">Cyprus Olympiad in Informatics</span></div>
+  <div><a href="https://www.coinformatics.org">www.coinformatics.org</a> · <a href="mailto:coinformatics@gmail.com">coinformatics@gmail.com</a></div>
+</footer>
 {% block body_extra %}{% endblock %}
 </body>
 </html>
