@@ -2231,3 +2231,11 @@ class ManyTasksTests(TeacherBase):
         for path in (Path(__file__).parent / "templates").rglob("*.html"):
             for comment in re.findall(r"\{#.*", path.read_text()):
                 self.assertIn("#}", comment, path)
+
+
+class StartingCodeTests(TestCase):
+
+    def test_python_starts_blank(self):
+        from core.forms import LANGUAGE_TEMPLATES
+        self.assertEqual(LANGUAGE_TEMPLATES["py3"], "")
+        self.assertIn("int main()", LANGUAGE_TEMPLATES["cpp17"])

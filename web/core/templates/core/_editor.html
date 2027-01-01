@@ -49,9 +49,10 @@ document.addEventListener("DOMContentLoaded", function () {
       var next = langSelect.value;
       var current = window.OJEditor.getValue();
       window.OJEditor.setLanguage(next);
-      if (isPristineTemplate(current) && templates[next]) {
-        window.OJEditor.setValue(templates[next]);
-        textarea.value = templates[next];
+      // A language may start blank; its "" still replaces the other skeleton.
+      if (isPristineTemplate(current)) {
+        window.OJEditor.setValue(templates[next] || "");
+        textarea.value = templates[next] || "";
       }
     });
   }

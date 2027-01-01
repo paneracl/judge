@@ -52,16 +52,8 @@ CPP_TEMPLATE = (
     "}\n"
 )
 
-PY_TEMPLATE = (
-    "import sys\n"
-    "\n\n"
-    "def main():\n"
-    "    data = sys.stdin.read().split()\n"
-    "    \n"
-    "\n\n"
-    'if __name__ == "__main__":\n'
-    "    main()\n"
-)
+# Blank on purpose: beginners write Python without functions.
+PY_TEMPLATE = ""
 
 CPP17 = Language(
     key="cpp17",

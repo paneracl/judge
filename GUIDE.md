@@ -203,10 +203,10 @@ Sign in at `https://judge.cmscoinformatics.org/admin/` (or
 Worth knowing, so you can answer questions:
 
 - **A real code editor.** The submission box has syntax highlighting, line
-  numbers, and bracket matching, in JetBrains Mono. It opens pre-filled with a
-  small skeleton for the chosen language; switching the language dropdown
-  swaps the skeleton only if the student hasn't started typing, so it never
-  erases their work. They can also upload a `.cpp` or `.py` file instead.
+  numbers, and bracket matching, in JetBrains Mono. C++ opens with a
+  small skeleton and Python opens blank; switching the language dropdown
+  swaps the starting code only if the student hasn't started typing, so it
+  never erases their work. They can also upload a `.cpp` or `.py` file instead.
 - **A dark/light toggle** (sun/moon, top-right of every page). The choice is
   remembered per browser and defaults to the student's system setting.
 - **A "Run code" button.** Before submitting, a student can compile and run
