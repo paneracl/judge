@@ -180,11 +180,13 @@ sudo journalctl -u 'oj-worker@*' -n 100 --no-pager
 
 ## Who can do this
 
-Two levels of access:
+**Teachers do not need any of this.** They get a teacher account from an
+invitation (Teacher → Teachers → Create link) and never open the admin. Above
+them there are two levels of access:
 
 - **Staff** (`is_staff`) — can sign into `/admin/`, upload problems, create
-  contests, view all submissions, rejudge. This is the level to give
-  teachers.
+  contests, view all submissions and every teacher's tests, rejudge. This is
+  for co-administrators only.
 - **Superuser** (`is_superuser`) — staff plus unrestricted power over every
   setting, including other people's accounts. Keep this to one or two
   accounts.
