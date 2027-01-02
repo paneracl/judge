@@ -1,0 +1,52 @@
+# Watches the live site from outside the school. When it stops answering, this
+# opens an issue that mentions the owner, and GitHub emails him. When it
+# answers again, it says so there and closes the issue: one email each way.
+#
+# GitHub may start a run some minutes late, and it switches scheduled runs off
+# after 60 days without a commit (it writes to the owner first).
+name: Site watch
+
+on:
+  schedule:
+    - cron: "7,22,37,52 * * * *"
+  workflow_dispatch:
+  push:
+    paths: [".github/workflows/site-watch.yml"]
+
+permissions:
+  issues: write
+
+concurrency:
+  group: site-watch
+
+jobs:
+  check:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+      SITE: https://judge.cmscoinformatics.org/accounts/login/
+      OWNER: ${{ github.repository_owner }}
+      TITLE: The judge site is not answering
+    steps:
+      - name: Ask the site, then write only if something changed
+        run: |
+          set -eu
+          now() { TZ=Asia/Nicosia date "+%d/%m/%Y %H:%M"; }
+          state=down
+          for try in 1 2 3; do
+            code=$(curl -sS -m 20 -o page.html -w '%{http_code}' "$SITE" 2>error.txt || true)
+            if [ "$code" = 200 ] && grep -q csrfmiddlewaretoken page.html; then state=up; break; fi
+            echo "try $try: HTTP $code $(cat error.txt)"
+            [ "$try" = 3 ] || sleep 45
+          done
+          open=$(gh api "repos/$GH_REPO/issues?state=open&creator=github-actions%5Bbot%5D&per_page=50" \
+                 --jq "[.[] | select(.title == \"$TITLE\") | .number][0] // empty")
+          echo "site: $state, open issue: ${open:-none}"
+          if [ "$state" = down ] && [ -z "$open" ]; then
+            gh issue create --title "$TITLE" --body "@$OWNER The site did not answer three times in a row. Last answer: HTTP $code. Checked on $(now), Cyprus time. This closes by itself when the site is back."
+          elif [ "$state" = up ] && [ -n "$open" ]; then
+            gh issue close "$open" --comment "@$OWNER The site is answering again. Checked on $(now), Cyprus time."
+          fi

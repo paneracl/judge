@@ -1,0 +1,18 @@
+[Unit]
+Description=Restart the machine if it freezes
+StartLimitIntervalSec=120
+StartLimitBurst=3
+
+[Service]
+ExecStart=/usr/bin/python3 -I /usr/local/lib/oj-watchdog.py
+# Ubuntu does not load these by itself. Naming one directly does.
+ExecStartPre=-/bin/sh -c "[ -e /dev/watchdog0 ] || modprobe -q iTCO_wdt; [ -e /dev/watchdog0 ] || modprobe -q sp5100_tco; [ -e /dev/watchdog0 ] || modprobe -q softdog; udevadm settle -t 5"
+# Must get its turn however busy the machine is.
+CPUSchedulingPolicy=rr
+CPUSchedulingPriority=50
+OOMScoreAdjust=-1000
+Restart=on-failure
+RestartSec=5
+
+[Install]
+WantedBy=multi-user.target

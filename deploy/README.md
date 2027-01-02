@@ -153,7 +153,16 @@ data you may have spent a weekend writing. The second one cannot be
 reconstructed from anything. Once a term, actually restore a backup somewhere
 and look at it — an untested backup is a hypothesis.
 
-## 10. The kill switch
+## 10. When the server goes down
+
+`sudo bash /srv/oj/app/deploy/install-watchdog.sh` makes the machine restart
+by itself when it freezes. It says whether the motherboard has the chip for it.
+
+`.github/workflows/site-watch.yml` asks the site from GitHub every quarter of
+an hour. When it stops answering, GitHub emails the owner of the repository,
+and again when it is back.
+
+## 11. The kill switch
 
 Add to your pre-round checklist, next to whatever you already do for CMS:
 
