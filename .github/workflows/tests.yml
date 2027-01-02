@@ -62,3 +62,22 @@ jobs:
       - name: Migrations are up to date
         working-directory: web
         run: ../.venv/bin/python manage.py makemigrations --check --dry-run
+
+      - name: Restart after a freeze (installed twice, in no-restart mode)
+        run: |
+          modinfo softdog >/dev/null 2>&1 || sudo apt-get install -y "linux-modules-extra-$(uname -r)"
+          sudo modprobe softdog soft_noboot=1
+          sudo bash deploy/install-watchdog.sh
+          sudo bash deploy/install-watchdog.sh | tee out.txt
+          grep -q "watchdog: running" out.txt
+          journalctl -u oj-watchdog --no-pager | tee log.txt
+          grep -q "limit 60 s" log.txt
+          # Kept alive for longer than its limit: it must not have fired.
+          sleep 75
+          ! sudo dmesg | grep -i "softdog: Triggered"
+          # Frozen: it must fire.
+          sudo systemctl kill -s STOP oj-watchdog
+          sleep 75
+          sudo dmesg | grep -i "softdog: Triggered"
+          sudo systemctl kill -s CONT oj-watchdog
+          sudo systemctl stop oj-watchdog
