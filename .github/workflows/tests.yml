@@ -74,7 +74,7 @@ jobs:
           grep -q "limit 60 s" log.txt
           # Kept alive for longer than its limit: it must not have fired.
           sleep 75
-          ! sudo dmesg | grep -i "softdog: Triggered"
+          if sudo dmesg | grep -i "softdog: Triggered"; then exit 1; fi
           # Frozen: it must fire.
           sudo systemctl kill -s STOP oj-watchdog
           sleep 75
