@@ -1,6 +1,6 @@
 {% extends "core/base.html" %}
 {% load i18n %}
-{% block title %}{% translate "Problems" %}{% endblock %}
+{% block full_title %}judge{% endblock %}
 {% block content %}
 <h1>{% translate "Problems" %}</h1>
 <p class="sub">{% translate "Pick a problem, read the statement, submit C++ or Python." %}</p>
@@ -37,11 +37,11 @@
         {% if not p.is_public %}<span class="v v-SK">{% translate "PRIVATE" %}</span>{% endif %}</td>
       <td>{{ p.label }}{% include "core/_places.html" %}</td>
       <td class="hide-sm">{% for tag in p.tags.all %}<a class="tag" href="?tag={{ tag.slug }}">{{ tag.label }}</a>{% endfor %}</td>
-      <td class="hide-sm">{{ p.get_difficulty_display|default:"—" }}</td>
+      <td class="hide-sm">{{ p.get_difficulty_display|default:"-" }}</td>
       <td class="mono hide-sm">{{ p.time_limit|floatformat:"-2" }}s / {{ p.memory_limit_mb }}MB</td>
       <td class="num hide-sm">{{ p.subtask_count }}</td>
       <td class="num">
-        {% if p.best is not None %}{{ p.best|floatformat:"-2" }}<span style="color:var(--muted)">/{{ p.max_score|floatformat:"-2" }}</span>{% else %}<span style="color:var(--muted)">—</span>{% endif %}
+        {% if p.best is not None %}{{ p.best|floatformat:"-2" }}<span style="color:var(--muted)">/{{ p.max_score|floatformat:"-2" }}</span>{% else %}<span style="color:var(--muted)">-</span>{% endif %}
       </td>
     </tr>
   {% endfor %}

@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>{% block title %}Judge{% endblock %}</title>
+<title>{% block full_title %}{% block title %}{% endblock %} | judge{% endblock %}</title>
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='6' fill='%231f6f6b'/%3E%3Cpath d='M12 8q-5 8 0 16M20 8q5 8 0 16' fill='none' stroke='%23fff' stroke-width='3' stroke-linecap='round'/%3E%3C/svg%3E">
 <script>
 /* Set the theme before the stylesheet paints, so a dark-mode user never sees
@@ -90,11 +90,12 @@ h2{font-size:1.05rem;margin:2rem 0 .6rem;text-transform:uppercase;
 table{width:100%;border-collapse:collapse;font-size:.94rem}
 th{text-align:left;font-size:.75rem;text-transform:uppercase;letter-spacing:.07em;
    color:var(--muted);border-bottom:1px solid var(--rule);padding:.4rem .5rem}
-td{padding:.5rem;border-bottom:1px solid var(--rule);vertical-align:top}
+td{padding:.5rem;border-bottom:1px solid var(--rule);vertical-align:baseline}
 tr:last-child td{border-bottom:none}
 .mono{font-family:var(--mono);font-size:.88em}
 .num{text-align:right;font-family:var(--mono);font-size:.88em;
      font-variant-numeric:tabular-nums}
+th.num{font-family:inherit;font-size:.75rem}
 
 .card{background:var(--card);border:1px solid var(--rule);border-radius:3px;
       padding:1.1rem 1.2rem;margin-bottom:1.2rem}
@@ -383,7 +384,7 @@ pre{background:var(--pre-bg,#11202e);color:var(--pre-fg,#e6e9ec);padding:.8rem;b
 {# Deliberately not translated: both names appear in both languages. #}
 <footer class="site-footer">
   <div>© {% now "Y" %} <span lang="el">Ολυμπιάδα Πληροφορικής</span> / <span lang="en">Cyprus Olympiad in Informatics</span></div>
-  <div><a href="https://www.coinformatics.org">www.coinformatics.org</a> · <a href="mailto:coinformatics@gmail.com">coinformatics@gmail.com</a></div>
+  <div><a href="https://www.coinformatics.org">www.coinformatics.org</a> | <a href="mailto:coinformatics@gmail.com">coinformatics@gmail.com</a></div>
 </footer>
 {% block body_extra %}{% endblock %}
 </body>

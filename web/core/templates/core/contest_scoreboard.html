@@ -1,6 +1,6 @@
 {% extends "core/base.html" %}
 {% load i18n %}
-{% block title %}{% translate "Scoreboard" %} — {{ contest.name }}{% endblock %}
+{% block title %}{% translate "Scoreboard" %} | {{ contest.name }}{% endblock %}
 {% block content %}
 
 <p class="sub" style="margin-bottom:.2rem"><a href="{{ contest.get_absolute_url }}">{{ contest.name }}</a></p>
@@ -13,7 +13,7 @@
 {% if frozen %}
 <div class="msg warning">
   {% blocktranslate trimmed with when=freeze_at|date:"H:i" %}The scoreboard froze at {{ when }} and will stay this way until
-  the contest ends. Submissions after the freeze show as pending — you can see
+  the contest ends. Submissions after the freeze show as pending: you can see
   that someone submitted, not whether it worked.{% endblocktranslate %}
 </div>
 {% endif %}
@@ -23,7 +23,6 @@
 .sb td{vertical-align:middle}
 .sb td.rank,.sb td.num,.sb td.cell{font-family:var(--mono);font-size:.88rem;line-height:1.25}
 .sb td.cell{text-align:center;padding:.35rem .2rem}
-.sb th.num{font-family:inherit;font-size:.75rem}
 .sb td.cell .pts{font-weight:600;color:var(--ink)}
 .sb td.cell small{display:block;color:var(--muted);font-size:.72rem}
 .sb .solved{background:var(--seg-solved)}
@@ -60,12 +59,12 @@
             {% if cell.solved %}<span class="pts">+{% if cell.attempts %}{{ cell.attempts }}{% endif %}</span><small>{{ cell.minutes }}</small>
             {% elif cell.pending %}<span class="pts">?</span><small>{{ cell.pending }}</small>
             {% elif cell.attempts %}<span class="pts">−{{ cell.attempts }}</span>
-            {% else %}<span style="color:var(--muted)">·</span>{% endif %}
+            {% else %}<span style="color:var(--muted)">-</span>{% endif %}
           {% else %}
             {% if cell.attempts or cell.pending %}
               <span class="pts">{{ cell.score|floatformat:"-2" }}</span>
               {% if cell.pending %}<small>?{{ cell.pending }}</small>{% endif %}
-            {% else %}<span style="color:var(--muted)">·</span>{% endif %}
+            {% else %}<span style="color:var(--muted)">-</span>{% endif %}
           {% endif %}
         </td>
       {% endfor %}

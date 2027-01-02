@@ -1,6 +1,6 @@
 {% extends "core/base.html" %}
 {% load i18n static %}
-{% block title %}{% translate "Choose tasks" %} — {{ classroom.name }}{% endblock %}
+{% block title %}{% translate "Choose tasks" %} | {{ classroom.name }}{% endblock %}
 {% block content %}
 {% include "teach/_tabs.html" with tab="classes" %}
 <h1>{% translate "Choose tasks" %}</h1>
@@ -23,7 +23,7 @@
 <div class="wide"><table><thead><tr><th></th><th>{% translate "Task" %}</th><th class="hide-sm">{% translate "Topics" %}</th><th>{% translate "Difficulty" %}</th><th class="hide-sm">{% translate "Author" %}</th></tr></thead><tbody>
 {% for p in page %}<tr><td><input type="checkbox" name="problem" value="{{ p.pk }}" id="p{{ p.pk }}"></td>
   <td><label for="p{{ p.pk }}" style="all:unset;cursor:pointer">{{ p.label }}</label> <a href="{{ p.get_absolute_url }}" target="_blank" class="hint">{% translate "view" %}</a>{% if not p.is_public %} <span class="v v-SK">{% translate "PRIVATE" %}</span>{% endif %}{% include "core/_places.html" %}</td>
-  <td class="hide-sm">{% for g in p.tags.all %}<span class="tag">{{ g.label }}</span>{% endfor %}</td><td>{{ p.get_difficulty_display|default:"—" }}</td><td class="hide-sm">{{ p.owner.first_name|default:p.owner.username|default:"—" }}</td></tr>{% endfor %}</tbody></table></div>
+  <td class="hide-sm">{% for g in p.tags.all %}<span class="tag">{{ g.label }}</span>{% endfor %}</td><td>{{ p.get_difficulty_display|default:"-" }}</td><td class="hide-sm">{{ p.owner.first_name|default:p.owner.username|default:"-" }}</td></tr>{% endfor %}</tbody></table></div>
 <p><button type="submit">{% translate "Add ticked tasks" %}</button>{% if page.has_other_pages %} <span class="hint">{% translate "Add them before you go to another page." %}</span>{% endif %}</p></form>
 {% include "core/_pages.html" %}
 {% else %}<p class="empty">{% translate "No other tasks match." %}</p>{% endif %}

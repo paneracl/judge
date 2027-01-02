@@ -285,7 +285,7 @@ class ProblemAdmin(admin.ModelAdmin):
 
         TestFormSet = formset_factory(ManualTestForm, extra=1, can_delete=False)
         choices = [
-            (int(s["index"]), f"{s['index']} — {s.get('points', 0):g} points ({s.get('aggregation', 'min')})")
+            (int(s["index"]), f"{s['index']}: {s.get('points', 0):g} points ({s.get('aggregation', 'min')})")
             for s in spec["subtasks"]
         ]
         formset = TestFormSet(
@@ -386,7 +386,7 @@ class ProblemAdmin(admin.ModelAdmin):
             "problem": problem,
             "formset": formset,
             "subtasks": spec["subtasks"],
-            "title": f"Manual tests — {problem.code}",
+            "title": f"Manual tests: {problem.code}",
         })
 
     def subtasks_view(self, request, object_id):
@@ -474,7 +474,7 @@ class ProblemAdmin(admin.ModelAdmin):
             "opts": self.model._meta,
             "problem": problem,
             "formset": formset,
-            "title": f"Manage subtasks — {problem.code}",
+            "title": f"Manage subtasks: {problem.code}",
         })
 
     def statements_view(self, request, object_id):
@@ -556,14 +556,14 @@ class ProblemAdmin(admin.ModelAdmin):
             "cards": cards,
             "format_choices": Statement.Format.choices,
             "preview_url": f"{reverse('admin:core_statement_preview')}?code={problem.code}",
-            "title": f"Statements — {problem.code}",
+            "title": f"Statements: {problem.code}",
         })
 
     def statement_preview_view(self, request):
         """Render Markdown/HTML to sanitised HTML for the live preview.
 
         Uses the exact renderer the public page uses, so what a teacher sees
-        in preview is what a student will see — there is no second code path
+        in preview is what a student will see, there is no second code path
         to drift out of sync.
         """
         from django.http import JsonResponse
@@ -642,7 +642,7 @@ class SubmissionAdmin(admin.ModelAdmin):
 
     @admin.display(description="Score")
     def score_display(self, obj) -> str:
-        return f"{obj.score:g}/{obj.max_score:g}" if obj.max_score else "—"
+        return f"{obj.score:g}/{obj.max_score:g}" if obj.max_score else "-"
 
     @admin.action(description="Rejudge selected submissions")
     def rejudge(self, request, queryset):

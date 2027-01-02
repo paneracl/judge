@@ -100,7 +100,7 @@ class Problem(models.Model):
         ordering = ["code"]
 
     def __str__(self) -> str:
-        return f"{self.code} — {self.title}"
+        return f"{self.code}: {self.title}"
 
     def get_absolute_url(self) -> str:
         return reverse("problem_detail", args=[self.code])
@@ -171,11 +171,11 @@ class Placement(models.Model):
 
 class Contest(models.Model):
     class Scoring(models.TextChoices):
-        IOI = "ioi", _("IOI — subtask points, ranked by total score")
-        ICPC = "icpc", _("ICPC — solved count, ranked by penalty time")
+        IOI = "ioi", _("IOI: subtask points, ranked by total score")
+        ICPC = "icpc", _("ICPC: solved count, ranked by penalty time")
 
     class Feedback(models.TextChoices):
-        FULL = "full", _("Full — every test shown")
+        FULL = "full", _("Full: every test shown")
         SUBTASK = "subtask", _("Subtask scores only")
         FIRST_FAIL = "first", _("Verdict and first failing test")
         MINIMAL = "minimal", _("Verdict only")
@@ -325,7 +325,7 @@ class Participation(models.Model):
                              related_name="participations")
     registered_at = models.DateTimeField(auto_now_add=True)
     is_hidden = models.BooleanField(
-        default=False, help_text="Keep off the public scoreboard — testers, staff.")
+        default=False, help_text="Keep off the public scoreboard: testers, staff.")
 
     class Meta:
         ordering = ["registered_at"]

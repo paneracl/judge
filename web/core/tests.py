@@ -2202,7 +2202,7 @@ class ManyTasksTests(TeacherBase):
                 self.assertEqual([len(s) for s in seen], [15, 15, 10])
                 self.assertEqual(len(set(sum(seen, []))), 40)
                 self.assertEqual(self.codes(client.get(url, {"page": "junk"})), seen[0])
-                self.assertContains(client.get(url), "1–15 of 40")
+                self.assertContains(client.get(url), "1-15 of 40")
 
     def test_search(self):
         self.make(20, is_public=True)
@@ -2530,3 +2530,17 @@ class ModelSolutionTests(TeacherBase):
         self.assertEqual((task.title, task.test_count), before)
         self.assertEqual(task.owner, self.ann)
         self.assertEqual(task.model_solution.source, self.GOOD)
+
+
+class WordingTests(TestCase):
+    def test_tab_titles(self):
+        self.assertContains(self.client.get("/"), "<title>judge</title>")
+        self.assertContains(self.client.get("/contests/"), "<title>Contests | judge</title>")
+
+    def test_no_long_dashes_or_raised_points(self):
+        from django.conf import settings
+        places = [*settings.BASE_DIR.glob("core/templates/**/*.html"),
+                  settings.BASE_DIR / "locale/el/LC_MESSAGES/django.po"]
+        for path in places:
+            with self.subTest(path=path.name):
+                self.assertNotRegex(path.read_text(encoding="utf-8"), "[\u2013\u2014\u00b7\u0387]")

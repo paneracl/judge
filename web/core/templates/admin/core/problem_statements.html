@@ -57,9 +57,9 @@
 {% endblock %}
 
 {% block content %}
-<h1>Statements — {{ problem.code }} — {{ problem.title }}</h1>
+<h1>Statements | {{ problem.code }} | {{ problem.title }}</h1>
 <p>Write the statement in Markdown. Use the toolbar for common formatting, and
-   the <strong>Preview</strong> tab to see exactly what students will see —
+   the <strong>Preview</strong> tab to see exactly what students will see,
    maths in <code>$…$</code> and <code>$$…$$</code> is rendered too. Leave a
    language blank to remove it.</p>
 
@@ -83,7 +83,7 @@
           {% endfor %}
         </select>
       </label>
-      {% if card.has_pdf %}<span class="pdf-note">— a PDF is also attached (managed on the problem page)</span>{% endif %}
+      {% if card.has_pdf %}<span class="pdf-note">A PDF is also attached (managed on the problem page)</span>{% endif %}
     </div>
     <div class="stmt-body">
       <div class="stmt-title-row">
@@ -98,7 +98,7 @@
         <button type="button" data-md="code" title="Inline code">&lt;/&gt;</button>
         <span class="sep"></span>
         <button type="button" data-md="h2" title="Heading">H</button>
-        <button type="button" data-md="ul" title="Bullet list">• —</button>
+        <button type="button" data-md="ul" title="Bullet list">• •</button>
         <button type="button" data-md="ol" title="Numbered list">1.</button>
         <button type="button" data-md="quote" title="Quote">&rdquo;</button>
         <span class="sep"></span>

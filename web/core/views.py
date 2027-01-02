@@ -407,7 +407,7 @@ def _run_code_for(request, problem):
         per_minute = recent.filter(created_at__gte=minute_ago).count()
         if per_minute >= settings.RUN_PER_MINUTE:
             return JsonResponse({"status": "rate_limited",
-                                 "message": _("You're running very frequently — "
+                                 "message": _("You're running very frequently. "
                                               "wait a few seconds and try again.")})
 
     RunEvent.objects.create(user=request.user)

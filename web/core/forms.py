@@ -115,10 +115,10 @@ class ProblemAdminForm(forms.ModelForm):
     """Editable package-backed settings shown on the normal Problem admin page."""
 
     CHECKER_CHOICES = (
-        ("token", "token — whitespace-insensitive"),
-        ("exact", "exact — exact text after line-ending normalisation"),
-        ("float", "float — numeric comparison with tolerance"),
-        ("custom", "custom — checker program supplied by package"),
+        ("token", "token: whitespace-insensitive"),
+        ("exact", "exact: exact text after line-ending normalisation"),
+        ("float", "float: numeric comparison with tolerance"),
+        ("custom", "custom: checker program supplied by package"),
     )
 
     checker_type = forms.ChoiceField(choices=CHECKER_CHOICES, label="Checker type")
@@ -189,8 +189,8 @@ class SubtaskForm(forms.Form):
     index = forms.IntegerField(min_value=1, label="Index")
     points = forms.FloatField(min_value=0, label="Points")
     aggregation = forms.ChoiceField(
-        choices=(("min", "min — all tests must pass for full subtask score"),
-                 ("sum", "sum — test scores are accumulated")),
+        choices=(("min", "min: all tests must pass for full subtask score"),
+                 ("sum", "sum: test scores are accumulated")),
         label="Aggregation",
     )
     DELETE = forms.BooleanField(required=False, label="Delete")

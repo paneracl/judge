@@ -16,6 +16,6 @@
 <div class="wide"><table><thead><tr><th>{% translate "Task" %}</th><th></th><th>{% translate "Notes" %}</th></tr></thead><tbody>
 {% for e in report %}<tr><td>{% if e.problem %}<a href="{% url 'task_home' e.problem.code %}">{{ e.problem.label }}</a>{% else %}<span class="mono">{{ e.name }}</span>{% endif %}</td>
   <td>{% if e.status == "added" %}<span class="v v-AC">{% translate "ADDED" %}</span>{% elif e.status == "skipped" %}<span class="v v-SK">{% translate "SKIPPED" %}</span>{% else %}<span class="v v-WA">{% translate "FAILED" %}</span>{% endif %}</td>
-  <td>{{ e.notes|join:" · " }}</td></tr>{% endfor %}</tbody></table></div>
+  <td>{{ e.notes|join:"; " }}</td></tr>{% endfor %}</tbody></table></div>
 {% endif %}
 {% endblock %}

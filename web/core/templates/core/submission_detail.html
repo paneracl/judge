@@ -4,15 +4,15 @@
 {% block content %}
 
 <h1>{{ submission.problem.label }}</h1>
-{% if submission.contest %}<p class="sub" style="margin-bottom:.2rem"><a href="{{ submission.contest.get_absolute_url }}">{{ submission.contest.name }}</a>{% if not submission.counts_for_ranking %} · <span style="color:var(--muted)">{% translate "practice, not ranked" %}</span>{% endif %}</p>{% endif %}
-<p class="sub">{% translate "Submission" %} <span class="mono">#{{ submission.id }}</span> ·
-  {{ submission.user.username }} ·
-  <span class="mono">{{ submission.language }}</span> ·
+{% if submission.contest %}<p class="sub" style="margin-bottom:.2rem"><a href="{{ submission.contest.get_absolute_url }}">{{ submission.contest.name }}</a>{% if not submission.counts_for_ranking %} | <span style="color:var(--muted)">{% translate "practice, not ranked" %}</span>{% endif %}</p>{% endif %}
+<p class="sub">{% translate "Submission" %} <span class="mono">#{{ submission.id }}</span> |
+  {{ submission.user.username }} |
+  <span class="mono">{{ submission.language }}</span> |
   {{ submission.created_at|date:"j M Y, H:i" }}</p>
 
 <div class="card" id="result">
 {% if submission.status != 'done' %}
-  <p><span class="v v-{{ submission.status }}">{{ submission.get_status_display|upper }}</span></p>
+  <p><span class="v v-{{ submission.status }}" style="text-transform:uppercase">{{ submission.get_status_display }}</span></p>
   <p class="hint">{% translate "This page updates by itself when the result is ready." %}</p>
 {% else %}
   <p style="margin:0 0 .3rem">
@@ -37,7 +37,7 @@
 
   <p class="hint" style="margin-top:.8rem">
     {% blocktranslate with t=submission.cpu_time|floatformat:3 %}Slowest test {{ t }} s{% endblocktranslate %}
-    {% if submission.memory_kb %}· {% blocktranslate with kb=submission.memory_kb %}peak {{ kb }} KB{% endblocktranslate %}{% endif %}
+    {% if submission.memory_kb %}| {% blocktranslate with kb=submission.memory_kb %}peak {{ kb }} KB{% endblocktranslate %}{% endif %}
   </p>
 {% endif %}
 </div>
@@ -96,7 +96,7 @@ document.addEventListener("DOMContentLoaded", function () {
 </script>
 
 {% for s in subtasks %}
-  <h2>{% translate "Subtask" %} {{ s.index }} — {{ s.awarded|floatformat:"-2" }} / {{ s.points|floatformat:"-2" }}
+  <h2>{% translate "Subtask" %} {{ s.index }} | {{ s.awarded|floatformat:"-2" }} / {{ s.points|floatformat:"-2" }}
     <span class="v v-{{ s.verdict }}">{{ s.verdict }}</span></h2>
   {% if s.visible_tests %}
   <table>

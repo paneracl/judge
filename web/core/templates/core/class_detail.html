@@ -6,8 +6,8 @@
 <p class="sub">{% translate "Teacher" %}: {{ classroom.teacher.first_name|default:classroom.teacher.username }}</p>
 {% if tasks %}<table><thead><tr><th>{% translate "Task" %}</th><th>{% translate "Deadline" %}</th><th class="num">{% translate "Your best" %}</th></tr></thead><tbody>
 {% for t in tasks %}<tr><td><a href="{{ t.problem.get_absolute_url }}">{{ t.problem.label }}</a></td>
-  <td>{% if t.due_at %}{{ t.due_at|date:"j M, H:i" }}{% if t.overdue %} <span class="v v-PA">{% translate "PASSED" %}</span>{% endif %}{% else %}—{% endif %}</td>
-  <td class="num">{% if t.cell.score is None %}<span style="color:var(--muted)">—</span>{% else %}<a href="{% url 'submission_detail' t.cell.submission_id %}">{{ t.cell.score|floatformat:"-2" }}</a><span style="color:var(--muted)">/{{ t.problem.max_score|floatformat:"-2" }}</span>{% endif %}</td></tr>{% endfor %}</tbody></table>
+  <td>{% if t.due_at %}{{ t.due_at|date:"j M, H:i" }}{% if t.overdue %} <span class="v v-PA">{% translate "PASSED" %}</span>{% endif %}{% else %}-{% endif %}</td>
+  <td class="num">{% if t.cell.score is None %}<span style="color:var(--muted)">-</span>{% else %}<a href="{% url 'submission_detail' t.cell.submission_id %}">{{ t.cell.score|floatformat:"-2" }}</a><span style="color:var(--muted)">/{{ t.problem.max_score|floatformat:"-2" }}</span>{% endif %}</td></tr>{% endfor %}</tbody></table>
 {% else %}<p class="empty">{% translate "Your teacher hasn't added any tasks yet." %}</p>{% endif %}
 <form method="post" style="margin-top:2rem" onsubmit="return confirm(this.dataset.ask)" data-ask="{% translate 'Leave this class? Your solutions stay in your account.' %}">{% csrf_token %}<button class="linkbtn" name="action" value="leave">{% translate "Leave class" %}</button></form>
 {% endblock %}

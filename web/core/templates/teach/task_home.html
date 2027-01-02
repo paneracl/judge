@@ -34,7 +34,7 @@
 <div class="card" id="solution">
   <h2 style="margin-top:0">{% translate "Model solution" %}</h2>
   {% if model.solution %}<p>{% if model.state == "waiting" %}<span class="v v-pending">{% translate "RUNNING" %}</span>{% else %}<span class="v v-{{ model.solution.verdict }}">{{ model.solution.verdict }}</span> {{ model.solution.score|floatformat:"-2" }}/{{ model.solution.max_score|floatformat:"-2" }}{% endif %}
-    · <span class="mono">{{ model.solution.language }}</span> · {{ model.solution.user.first_name|default:model.solution.user.username }} · <a href="{{ model.solution.get_absolute_url }}">{% translate "See the code and every test" %}</a></p>{% endif %}
+    | <span class="mono">{{ model.solution.language }}</span> | {{ model.solution.user.first_name|default:model.solution.user.username }} | <a href="{{ model.solution.get_absolute_url }}">{% translate "See the code and every test" %}</a></p>{% endif %}
   {% if model.state == "bad" %}
     {% if model.failed %}<p>{% blocktranslate with f=model.failed_count n=model.test_count %}It fails {{ f }} of {{ n }} tests. Check these by hand:{% endblocktranslate %}</p>
     <div class="wide"><table><thead><tr><th>{% translate "Test" %}</th><th>{% translate "Verdict" %}</th><th>{% translate "Detail" %}</th></tr></thead><tbody>{% for t in model.failed %}<tr><td class="mono">{{ t.name }}</td><td><span class="v v-{{ t.verdict }}">{{ t.verdict }}</span></td><td class="mono">{{ t.message }}</td></tr>{% endfor %}</tbody></table></div>

@@ -4,15 +4,15 @@
 {% block content %}
 <h1>{{ contest.name }}</h1>
 <p class="sub">
-  <span class="v v-{% if contest.is_running %}AC{% elif contest.has_ended %}SK{% else %}PA{% endif %}">{{ contest.status_label|upper }}</span>
+  <span class="v v-{% if contest.is_running %}AC{% elif contest.has_ended %}SK{% else %}PA{% endif %}" style="text-transform:uppercase">{{ contest.status_label }}</span>
   {{ contest.start_time|date:"j M Y, H:i" }} → {{ contest.end_time|date:"j M Y, H:i" }}
-  · {{ contest.get_scoring_display }}
+  | {{ contest.get_scoring_display }}
 </p>
 
 {% if contest.is_running %}
 <div class="card" style="display:flex;align-items:baseline;gap:1rem;flex-wrap:wrap">
   <span style="font-size:.78rem;text-transform:uppercase;letter-spacing:.06em;color:var(--muted)">{% translate "Time remaining" %}</span>
-  <span class="total" id="clock" data-remaining="{{ contest.seconds_remaining }}">—</span>
+  <span class="total" id="clock" data-remaining="{{ contest.seconds_remaining }}">-</span>
   {% if contest.is_frozen %}<span class="v v-PA">{% translate "SCOREBOARD FROZEN" %}</span>{% endif %}
 </div>
 {% endif %}
@@ -44,7 +44,7 @@
       <td class="mono"><a href="{% url 'contest_problem' contest.slug cp.label %}">{{ cp.label }}</a></td>
       <td><a href="{% url 'contest_problem' contest.slug cp.label %}">{{ cp.problem.label }}</a></td>
       <td class="mono hide-sm">{{ cp.problem.time_limit|floatformat:"-2" }}s / {{ cp.problem.memory_limit_mb }}MB</td>
-      <td class="num">{% if cp.best is not None %}{{ cp.best|floatformat:"-2" }}<span style="color:var(--muted)">/{{ cp.problem.max_score|floatformat:"-2" }}</span>{% else %}<span style="color:var(--muted)">—</span>{% endif %}</td>
+      <td class="num">{% if cp.best is not None %}{{ cp.best|floatformat:"-2" }}<span style="color:var(--muted)">/{{ cp.problem.max_score|floatformat:"-2" }}</span>{% else %}<span style="color:var(--muted)">-</span>{% endif %}</td>
     </tr>
   {% endfor %}
   </tbody>

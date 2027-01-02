@@ -104,7 +104,7 @@ class TaskForm(forms.ModelForm):
         elif task.title:
             self.initial["title" if _is_greek(task.title) else "title_en"] = task.title
         self.fields["tags"].label_from_instance = lambda tag: tag.label
-        self.fields["difficulty"].choices = [("", "—"), *Problem.Difficulty.choices]
+        self.fields["difficulty"].choices = [("", "-"), *Problem.Difficulty.choices]
         for name, low, high in (("time_limit", 0.1, MAX_TIME_LIMIT),
                                 ("memory_limit_mb", 16, MAX_MEMORY_MB)):
             # An administrator may have set a higher limit; don't block on it.

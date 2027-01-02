@@ -23,7 +23,7 @@
     <tr>
       <td><a href="{% url 'task_home' t.code %}">{{ t.label }}</a>{% include "core/_places.html" with p=t %}
         {% if not t.is_public and t.class_count and not everyone %}<div class="hint">{% translate "Your classes use this. Share it with other teachers?" %}</div>{% endif %}</td>
-      {% if everyone %}<td>{{ t.owner.first_name|default:t.owner.username|default:"—" }}</td>{% endif %}
+      {% if everyone %}<td>{{ t.owner.first_name|default:t.owner.username|default:"-" }}</td>{% endif %}
       <td>{% if t.is_public %}<span class="v v-AC">{% translate "PUBLIC" %}</span>{% else %}<span class="v v-SK">{% translate "PRIVATE" %}</span>{% endif %}</td>
       <td class="hide-sm">{% for tag in t.tags.all %}<span class="tag">{{ tag.label }}</span>{% endfor %}</td>
       <td class="num">{{ t.test_count }}</td>

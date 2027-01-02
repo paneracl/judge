@@ -37,7 +37,7 @@ document.addEventListener("DOMContentLoaded", function () {
 
   // Track whether the current buffer is an untouched template, so switching
   // language swaps the skeleton instead of stranding C++ boilerplate in a
-  // Python submission — but never discards real work.
+  // Python submission, but never discards real work.
   function isPristineTemplate(val) {
     return Object.keys(templates).some(function (k) {
       return templates[k].trim() === val.trim();

@@ -1,13 +1,13 @@
 {% extends "core/base.html" %}
 {% load i18n %}
-{% block title %}{{ problem.code }} — {{ problem.label }}{% endblock %}
+{% block title %}{{ problem.label }}{% endblock %}
 {% block head_extra %}{% include "core/_katex.html" %}{% include "core/_editor.html" %}{% endblock %}
 {% block content %}
 <h1>{{ problem.label }}</h1>
-<p class="sub"><span class="mono">{{ problem.code }}</span> ·
-  {{ problem.time_limit|floatformat:"-2" }} s ·
-  {{ problem.memory_limit_mb }} MB ·
-  {% blocktranslate count n=problem.subtask_count %}{{ n }} subtask{% plural %}{{ n }} subtasks{% endblocktranslate %} ·
+<p class="sub"><span class="mono">{{ problem.code }}</span> |
+  {{ problem.time_limit|floatformat:"-2" }} s |
+  {{ problem.memory_limit_mb }} MB |
+  {% blocktranslate count n=problem.subtask_count %}{{ n }} subtask{% plural %}{{ n }} subtasks{% endblocktranslate %} |
   {% blocktranslate with pts=problem.max_score|floatformat:"-2" %}{{ pts }} points{% endblocktranslate %}</p>
 {% if problem.placements.all %}<div style="margin:-.9rem 0 1.2rem">{% include "core/_places.html" with p=problem %}</div>{% endif %}
 
@@ -38,12 +38,12 @@
   <div class="run-panel" data-run-url="{% url 'run_code' problem.code %}">
     <div class="run-head">
       <button type="button" class="run-btn" id="run-btn">{% translate "Run code" %}</button>
-      <span class="run-note">{% translate "Compiles and runs on your own input below — not graded." %}</span>
+      <span class="run-note">{% translate "Compiles and runs on your own input below. Not graded." %}</span>
     </div>
     <label for="run-stdin">{% translate "Custom input (stdin)" %}</label>
     <textarea id="run-stdin" class="run-stdin" rows="4" spellcheck="false"
               placeholder="{% translate 'Type the input your program should read.' %}">{{ sample_input }}</textarea>
-    {% if sample_input %}<p class="hint run-sample-hint">{% translate "Prefilled with the sample input — edit or clear it to run on your own." %}</p>{% endif %}
+    {% if sample_input %}<p class="hint run-sample-hint">{% translate "Prefilled with the sample input. Edit or clear it to run on your own." %}</p>{% endif %}
     <div class="run-output" id="run-output" hidden></div>
   </div>
 
@@ -60,8 +60,8 @@
       <td><a href="{{ s.get_absolute_url }}">{{ s.created_at|date:"j M H:i" }}</a></td>
       <td class="mono">{{ s.language }}</td>
       <td>{% if s.status == 'done' %}<span class="v v-{{ s.verdict }}">{{ s.verdict }}</span>
-          {% else %}<span class="v v-{{ s.status }}">{{ s.get_status_display|upper }}</span>{% endif %}</td>
-      <td class="num">{% if s.show_score and s.status == 'done' %}{{ s.score|floatformat:"-2" }}{% else %}—{% endif %}</td>
+          {% else %}<span class="v v-{{ s.status }}" style="text-transform:uppercase">{{ s.get_status_display }}</span>{% endif %}</td>
+      <td class="num">{% if s.show_score and s.status == 'done' %}{{ s.score|floatformat:"-2" }}{% else %}-{% endif %}</td>
       <td class="num"><a href="?from={{ s.id }}#submit">{% translate "Edit" %}</a></td>
     </tr>
   {% endfor %}

@@ -23,6 +23,6 @@
 
 <h2>{% translate "Accounts" %}</h2>
 <div class="wide"><table><thead><tr><th>{% translate "Full name" %}</th><th>{% translate "Username" %}</th><th>{% translate "School" %}</th><th class="num">{% translate "Tasks" %}</th><th class="num">{% translate "Classes" %}</th><th></th></tr></thead>
-<tbody>{% for t in teachers %}<tr><td>{{ t.first_name|default:"—" }}</td><td>{{ t.username }}</td><td>{{ t.teacher.school|default:"" }}</td><td class="num">{{ t.task_count }}</td><td class="num">{{ t.class_count }}</td>
+<tbody>{% for t in teachers %}<tr><td>{{ t.first_name|default:"-" }}</td><td>{{ t.username }}</td><td>{{ t.teacher.school|default:"" }}</td><td class="num">{{ t.task_count }}</td><td class="num">{{ t.class_count }}</td>
   <td class="num">{% if t.is_staff %}<span class="hint">{% translate "administrator" %}</span>{% else %}<form method="post" onsubmit="return confirm(this.dataset.ask)" data-ask="{% translate 'Turn this teacher back into an ordinary account? Their tasks and classes stay.' %}">{% csrf_token %}<input type="hidden" name="id" value="{{ t.teacher.pk }}"><button class="linkbtn" name="action" value="demote">{% translate "Remove" %}</button></form>{% endif %}</td></tr>{% endfor %}</tbody></table></div>
 {% endblock %}
